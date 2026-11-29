@@ -29,6 +29,7 @@ export class Fighter {
     this.walkPhase = 0;
     this.flashT = 0; // white flash frames after being hit
     this.isCPU = false;
+    this.aiLevel = 2; // CPU difficulty: 1 easy, 2 normal, 3 hard
     this.ai = { nextThink: 0, plan: 'approach', planT: 0, aggression: 0.55 };
     this.airSpecial = false;
     this.invulnT = 0;
@@ -206,8 +207,10 @@ export class Fighter {
         }
         const dir = (pad.right ? 1 : 0) - (pad.left ? 1 : 0);
         this.vx = dir * this.def.speed * 0.9;
-        if (pad.heavy) { this.startAttack(this.def.heavy, 'heavy'); break; } // air heavy = dive kick
-        if (pad.light) { this.startAttack(this.def.light, 'light'); break; }
+        // Air attacks have their own data: the air heavy is the dive kick (its
+        // hitbox already aims low), the air light is a fast, weak poke.
+        if (pad.heavy) { this.startAttack(this.def.airHeavy || this.def.heavy, 'heavy'); break; }
+        if (pad.light) { this.startAttack(this.def.airLight || this.def.light, 'light'); break; }
         if (pad.special && this.meter >= this.def.special.cost && !this.airSpecial) {
           this.gainMeter(-this.def.special.cost);
           this.startAttack(this.def.special, 'special');
@@ -290,17 +293,24 @@ export class Fighter {
       jumpPressed: false, dash: 0,
     };
     const a = this.ai;
+    // Difficulty scales the brain, not the body: harder levels think faster,
+    // block more reliably and press their advantage harder.
+    const lvl = [null,
+      { think: 16, thinkRand: 12, block: 0.3, react: 0.15, aggro: 0.3, aggroRand: 0.25 },
+      { think: 8, thinkRand: 10, block: 0.5, react: 0.3, aggro: 0.45, aggroRand: 0.35 },
+      { think: 4, thinkRand: 6, block: 0.75, react: 0.5, aggro: 0.6, aggroRand: 0.35 },
+    ][this.aiLevel] || { think: 8, thinkRand: 10, block: 0.5, react: 0.3, aggro: 0.45, aggroRand: 0.35 };
     if (frame >= a.nextThink) {
-      a.nextThink = frame + 8 + Math.floor(Math.random() * 10);
+      a.nextThink = frame + lvl.think + Math.floor(Math.random() * lvl.thinkRand);
       const dist = Math.abs(opponent.x - this.x);
       const oppAttacking = opponent.state === 'attack';
       const r = Math.random();
-      if (oppAttacking && dist < 200 && r < 0.5) a.plan = 'block';
+      if (oppAttacking && dist < 200 && r < lvl.block) a.plan = 'block';
       else if (dist > 260) a.plan = r < 0.75 ? 'approach' : 'zone';
       else if (dist < 70) a.plan = r < 0.4 ? 'retreat' : 'attack';
       else a.plan = r < 0.65 ? 'attack' : 'approach';
       a.planT = 14 + Math.floor(Math.random() * 20);
-      a.aggression = 0.45 + Math.random() * 0.35;
+      a.aggression = lvl.aggro + Math.random() * lvl.aggroRand;
     }
     a.planT -= 1;
     const dist = Math.abs(opponent.x - this.x);
@@ -310,7 +320,7 @@ export class Fighter {
     const oppAttacking = opponent.state === 'attack';
     if (this.state === 'block' && (!oppAttacking || Math.random() < 0.06)) {
       // Let go of block once the danger passes.
-    } else if (a.plan === 'block' || (oppAttacking && dist < 170 && Math.random() < 0.3)) {
+    } else if (a.plan === 'block' || (oppAttacking && dist < 170 && Math.random() < lvl.react)) {
       pad[away] = true;
       pad.block = true;
     } else if (a.plan === 'approach' || a.plan === 'zone') {

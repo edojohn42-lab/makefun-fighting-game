@@ -656,7 +656,7 @@ export function drawSelect(ctx, game, t, sel) {
   const p2d = FIGHTERS[sel.p2];
   text(ctx, `P1: ${p1d.name} — ${p1d.special.name} (H) · ${p1d.super.name} (J)`, ARENA.width / 2, 548, 17, p1d.accent, 'center', 700);
   text(ctx, `P2: ${p2d.name} — ${p2d.special.name} (/) · ${p2d.super.name} (Shift)`, ARENA.width / 2, 574, 17, p2d.accent, 'center', 700);
-  text(ctx, game.cpu ? 'P2 is the CPU — press C to make it human' : 'P2 is human — press C for a CPU opponent', ARENA.width / 2, 604, 16, '#ffffff', 'center', 600);
+  text(ctx, game.cpu ? `P2 is the CPU (${['', 'EASY', 'NORMAL', 'HARD'][game.cpuLevel] || 'NORMAL'}) — press C to change` : 'P2 is human — press C for a CPU opponent (easy / normal / hard)', ARENA.width / 2, 604, 16, '#ffffff', 'center', 600);
   text(ctx, 'P1: A/D pick · F lock in      P2: ←/→ pick · , lock in      Enter: fight!', ARENA.width / 2, 634, 15, 'rgba(255,255,255,0.85)', 'center', 600);
   drawButton(ctx, { x: 490, y: 652, w: 300, h: 52 }, 'FIGHT!', sel.hoverFight, 'best of 3 · 99 seconds');
 }

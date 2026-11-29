@@ -50,6 +50,8 @@ export const FIGHTERS = [
     blurb: 'Fast rushdown. Her flame slash closes distance in a blink.',
     light: { ...MOVE_TEMPLATE.light, damage: 5, range: 62, reach: 44, startup: 4, recovery: 8 },
     heavy: { ...MOVE_TEMPLATE.heavy, damage: 10, range: 86, reach: 60, startup: 10, recovery: 16, launch: -5 },
+    airLight: { damage: 4, range: 60, reach: 44, startup: 3, active: 4, recovery: 8, hitstun: 12, blockstun: 8, knockback: 3, launch: 0, meter: 10 },
+    airHeavy: { damage: 10, range: 84, reach: 58, startup: 9, active: 6, recovery: 14, hitstun: 18, blockstun: 12, knockback: 6, launch: -8, meter: 16 },
     special: {
       id: 'ember-dash', name: 'Ember Dash', cost: 25, damage: 9, range: 150, reach: 120,
       startup: 8, active: 10, recovery: 16, hitstun: 18, blockstun: 12, knockback: 8, launch: -4,
@@ -76,6 +78,8 @@ export const FIGHTERS = [
     blurb: 'A walking wall. Slow, armoured, and every hit hurts like a landslide.',
     light: { ...MOVE_TEMPLATE.light, damage: 7, range: 72, reach: 52, startup: 7, recovery: 11, hitstun: 15, knockback: 4.5 },
     heavy: { ...MOVE_TEMPLATE.heavy, damage: 15, range: 96, reach: 70, startup: 15, recovery: 24, hitstun: 24, knockback: 10, launch: -8 },
+    airLight: { damage: 6, range: 70, reach: 52, startup: 6, active: 4, recovery: 10, hitstun: 14, blockstun: 9, knockback: 4.5, launch: 0, meter: 10 },
+    airHeavy: { damage: 14, range: 92, reach: 68, startup: 13, active: 6, recovery: 20, hitstun: 22, blockstun: 14, knockback: 9, launch: -9, meter: 16 },
     special: {
       id: 'quake-slam', name: 'Quake Slam', cost: 25, damage: 13, range: 120, reach: 96,
       startup: 16, active: 6, recovery: 22, hitstun: 24, blockstun: 16, knockback: 9, launch: -9,
@@ -102,6 +106,8 @@ export const FIGHTERS = [
     blurb: 'A zoner with a whip of lightning. Keep them out, then punish the approach.',
     light: { ...MOVE_TEMPLATE.light, damage: 5, range: 78, reach: 58, startup: 6, recovery: 9 },
     heavy: { ...MOVE_TEMPLATE.heavy, damage: 11, range: 104, reach: 82, startup: 14, recovery: 19, hitstun: 19, knockback: 6 },
+    airLight: { damage: 5, range: 76, reach: 58, startup: 5, active: 4, recovery: 9, hitstun: 13, blockstun: 9, knockback: 3.2, launch: 0, meter: 10 },
+    airHeavy: { damage: 11, range: 100, reach: 80, startup: 12, active: 5, recovery: 17, hitstun: 19, blockstun: 13, knockback: 6, launch: -7, meter: 16 },
     special: {
       id: 'arc-bolt', name: 'Arc Bolt', cost: 25, damage: 7, range: 520, reach: 520,
       startup: 12, active: 4, recovery: 24, hitstun: 16, blockstun: 12, knockback: 4, launch: 0,
@@ -128,6 +134,8 @@ export const FIGHTERS = [
     blurb: 'The aerialist. Double jump, dive kick, and a tornado that controls space.',
     light: { ...MOVE_TEMPLATE.light, damage: 5, range: 66, reach: 48, startup: 5, recovery: 8 },
     heavy: { ...MOVE_TEMPLATE.heavy, damage: 11, range: 90, reach: 58, startup: 10, recovery: 16, launch: -7, desc: 'Dive kick in the air.' },
+    airLight: { damage: 5, range: 64, reach: 48, startup: 4, active: 4, recovery: 7, hitstun: 12, blockstun: 8, knockback: 3, launch: 0, meter: 10 },
+    airHeavy: { damage: 11, range: 90, reach: 60, startup: 9, active: 7, recovery: 13, hitstun: 19, blockstun: 12, knockback: 7, launch: -8, meter: 16 },
     special: {
       id: 'gale-kick', name: 'Gale Dive', cost: 25, damage: 12, range: 110, reach: 84,
       startup: 6, active: 12, recovery: 14, hitstun: 19, blockstun: 13, knockback: 7, launch: -6,

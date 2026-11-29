@@ -24,6 +24,7 @@ const game = {
   screen: 'title', // title | howto | select | fight | matchend
   paused: false,
   cpu: false,
+  cpuLevel: 0, // 0 = P2 human, 1 easy, 2 normal, 3 hard (C cycles on the select screen)
   phase: 'intro', // intro | fight | roundEnd (inside screen 'fight')
   phaseT: 0,
   round: 1,
@@ -54,6 +55,7 @@ function startMatch() {
   game.p1 = new Fighter(d1, 1, 380);
   game.p2 = new Fighter(d2, 2, 900);
   game.p2.isCPU = game.cpu;
+  game.p2.aiLevel = game.cpuLevel || 2;
   game.round = 1;
   game.screen = 'fight';
   game.paused = false;
@@ -305,7 +307,11 @@ function updateMenus() {
     if (input.wasPressed('d')) { game.sel.p1 = (game.sel.p1 + 1) % FIGHTERS.length; sound.uiMove(); }
     if (input.wasPressed('ArrowLeft')) { game.sel.p2 = (game.sel.p2 + FIGHTERS.length - 1) % FIGHTERS.length; sound.uiMove(); }
     if (input.wasPressed('ArrowRight')) { game.sel.p2 = (game.sel.p2 + 1) % FIGHTERS.length; sound.uiMove(); }
-    if (input.wasPressed('c')) { game.cpu = !game.cpu; sound.uiPick(); }
+    if (input.wasPressed('c')) {
+      game.cpuLevel = (game.cpuLevel + 1) % 4; // human → easy → normal → hard → human
+      game.cpu = game.cpuLevel > 0;
+      sound.uiPick();
+    }
     if (input.wasPressed('Escape')) game.screen = 'title';
     const fightR = { x: 490, y: 652, w: 300, h: 52 };
     game.sel.hoverFight = pointIn(mouse.x, mouse.y, fightR);
@@ -351,6 +357,16 @@ function updateMenus() {
 function render() {
   const t = game.frame;
   ctx.save();
+  // KO slow motion comes with a slow punch-in: the camera leans toward the
+  // midpoint between the fighters while the moment hangs.
+  if (game.fx.slowmo > 0 && game.p1 && game.p2 && (game.screen === 'fight' || game.screen === 'matchend')) {
+    const zoom = 1 + 0.035 * (game.fx.slowmo / 26);
+    const cx = (game.p1.x + game.p2.x) / 2;
+    const cy = 360;
+    ctx.translate(cx, cy);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-cx, -cy);
+  }
   if (game.fx.shake > 0) {
     ctx.translate((Math.random() - 0.5) * game.fx.shake, (Math.random() - 0.5) * game.fx.shake);
   }

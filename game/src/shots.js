@@ -28,7 +28,7 @@ function baseFight(game, helpers, i1, i2, x1, x2) {
 
 /** The cover: Kira's heavy kick connects on Brutus mid-round, sparks flying. */
 function stageFight(game, helpers) {
-  baseFight(game, helpers, 0, 1, 560, 700);
+  baseFight(game, helpers, 0, 1, 618, 700);
   const { p1, p2, fx } = game;
   game.round = 2;
   game.timerFrames = Math.round(72.4 * 60);
@@ -42,13 +42,17 @@ function stageFight(game, helpers) {
   p2.meter = 40;
   p1.combo = 3;
   p1.comboTimer = 70;
-  // Kira is one frame into the active window of her heavy kick; Brutus is reeling.
-  p1.move = { def: p1.def.heavy, kind: 'heavy', hitsLanded: 1, lastHitFrame: p1.def.heavy.startup };
+  // Kira is one frame into the active window of her AIR heavy — the dive kick —
+  // descending onto Brutus; he is reeling. The cover shows the air game, not
+  // just the ground game.
+  p1.y = 508;
+  p1.vy = 5;
+  p1.move = { def: p1.def.airHeavy, kind: 'heavy', hitsLanded: 1, lastHitFrame: p1.def.airHeavy.startup };
   p1.state = 'attack';
-  p1.stateT = p1.def.heavy.startup + 1;
+  p1.stateT = p1.def.airHeavy.startup + 1;
   p2.state = 'hit';
   p2.stateT = 3;
-  p2.stunT = p1.def.heavy.hitstun;
+  p2.stunT = p1.def.airHeavy.hitstun;
   p2.flashT = 7; // the white hit-flash is what sells the connection at sheet size
   p2.vx = 4;
   fx.spark(p2.x - 30, p2.y - p2.height * 0.62, p1.def.accent, 22, 9);
@@ -72,16 +76,18 @@ function stageFight(game, helpers) {
   fx.addShake(4);
 }
 
-/** The select screen, Kira picked for P1 and Volta for P2. */
+/** The select screen, Kira picked for P1 and Volta for P2, CPU on HARD. */
 function stageSelect(game, helpers) {
   game.screen = 'select';
   game.sel.p1 = 0;
   game.sel.p2 = 2;
   game.sel.hover = 2;
-  game.cpu = false;
+  game.cpu = true;
+  game.cpuLevel = 3;
 }
 
-/** Volta's Arc Bolt crosses the arena at Mira, both meters full. */
+/** Volta's Arc Bolt arrives — and Mira BLOCKS it, blue sparks bursting off her
+ * guard. The shot sells the bolt's full-arena range and a block that reads. */
 function stageSpecial(game, helpers) {
   baseFight(game, helpers, 2, 3, 320, 905);
   const { p1, p2, fx } = game;
@@ -96,20 +102,32 @@ function stageSpecial(game, helpers) {
   p1.move = { def: p1.def.special, kind: 'special', hitsLanded: 0, projectileSpawned: true };
   p1.state = 'attack';
   p1.stateT = p1.def.special.startup + 2;
-  p2.state = 'jump';
-  p2.stateT = 8;
-  p2.y = 495;
-  p2.vy = -6;
+  // Mira is grounded, holding away — the blocking pose — as the bolt connects
+  // with her guard at her front edge.
+  p2.state = 'block';
+  p2.stateT = 2;
   fx.spawnProjectile(p1, p1.def.special, 1);
   const pr = fx.projectiles[0];
-  pr.x = 620;
-  // A spark trail along the bolt's whole path, denser and larger near the head,
-  // so the full-arena range reads in one frozen frame.
-  fx.spark(620, pr.y, p1.def.accent, 16, 6);
-  fx.spark(545, pr.y, p1.def.accent, 10, 4);
-  fx.spark(470, pr.y, p1.def.accent, 8, 3.5);
-  fx.spark(400, pr.y, p1.def.accent, 6, 3);
-  for (let i = 0; i < 3; i += 1) fx.update();
+  pr.x = p2.x - p2.width / 2 - 34;
+  const bx = pr.x + 18; // the contact point, a breath in front of Mira's guard
+  // The trail behind the bolt (its range story), then the block burst itself.
+  // A blocked hit bursts PURELY in the game's block blue — no white core — so
+  // the frame cannot be misread as a clean hit landing.
+  fx.spark(545, pr.y, p1.def.accent, 8, 3.5);
+  fx.spark(450, pr.y, p1.def.accent, 6, 3);
+  fx.spark(380, pr.y, p1.def.accent, 5, 2.5);
+  for (let i = 0; i < 20; i += 1) {
+    const a = Math.random() * Math.PI * 2;
+    const s = (0.3 + Math.random() * 0.7) * 7;
+    fx.particles.push({
+      kind: 'spark', x: bx, y: pr.y,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.5,
+      life: 16 + Math.random() * 10, max: 26, size: 2.5 + Math.random() * 3.5, color: '#9fd8ff',
+    });
+  }
+  fx.ring(bx, pr.y, '#9fd8ff');
+  fx.ring(bx, pr.y, '#9fd8ff');
+  for (let i = 0; i < 6; i += 1) fx.update();
 }
 
 /** The end of a match: Brutus is down, Kira takes the arena 2–1. */

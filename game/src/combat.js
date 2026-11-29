@@ -129,6 +129,7 @@ export class Effects {
         if (blocked) {
           this.spark(hx, hy, '#9fd8ff', 8, 4);
           this.hitstop = 4;
+          this.addShake(2);
         } else {
           this.spark(hx, hy, pr.owner.def.accent, 16, 7);
           this.hitstop = 5;
