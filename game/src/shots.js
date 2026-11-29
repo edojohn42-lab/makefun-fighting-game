@@ -49,12 +49,26 @@ function stageFight(game, helpers) {
   p2.state = 'hit';
   p2.stateT = 3;
   p2.stunT = p1.def.heavy.hitstun;
-  p2.flashT = 0; // keep Brutus his own colour in the frozen frame; the sparks sell the hit
+  p2.flashT = 7; // the white hit-flash is what sells the connection at sheet size
   p2.vx = 4;
   fx.spark(p2.x - 30, p2.y - p2.height * 0.62, p1.def.accent, 22, 9);
   fx.ring(p2.x - 30, p2.y - p2.height * 0.62, p1.def.color);
+  // A few large white core sparks: the standard burst is 2–5 px streaks, which
+  // vanish when the contact sheet shrinks this frame to 768 px wide.
+  for (let i = 0; i < 7; i += 1) {
+    const a = Math.random() * Math.PI * 2;
+    const s = 2 + Math.random() * 5;
+    fx.particles.push({
+      kind: 'spark', x: p2.x - 30, y: p2.y - p2.height * 0.62,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.5,
+      life: 22, max: 26, size: 6 + Math.random() * 3.5, color: '#ffffff',
+    });
+  }
   fx.floater(p2.x, p2.y - p2.height - 18, '11', p1.def.accent, true);
   fx.floater(p1.x - 95, p1.y - p1.height - 64, '3 HITS!', '#ffd94a', true);
+  // The frozen frame never advances the effects, so advance them by hand: the
+  // sparks spread into a burst and the ring grows from 6 px to sheet-legible size.
+  for (let i = 0; i < 7; i += 1) fx.update();
   fx.addShake(4);
 }
 
@@ -69,7 +83,7 @@ function stageSelect(game, helpers) {
 
 /** Volta's Arc Bolt crosses the arena at Mira, both meters full. */
 function stageSpecial(game, helpers) {
-  baseFight(game, helpers, 2, 3, 320, 960);
+  baseFight(game, helpers, 2, 3, 320, 905);
   const { p1, p2, fx } = game;
   game.round = 1;
   game.timerFrames = Math.round(58.2 * 60);
@@ -84,13 +98,18 @@ function stageSpecial(game, helpers) {
   p1.stateT = p1.def.special.startup + 2;
   p2.state = 'jump';
   p2.stateT = 8;
-  p2.y = 480;
+  p2.y = 495;
   p2.vy = -6;
   fx.spawnProjectile(p1, p1.def.special, 1);
   const pr = fx.projectiles[0];
   pr.x = 620;
-  fx.spark(620, pr.y, p1.def.accent, 10, 5);
+  // A spark trail along the bolt's whole path, denser and larger near the head,
+  // so the full-arena range reads in one frozen frame.
+  fx.spark(620, pr.y, p1.def.accent, 16, 6);
+  fx.spark(545, pr.y, p1.def.accent, 10, 4);
+  fx.spark(470, pr.y, p1.def.accent, 8, 3.5);
   fx.spark(400, pr.y, p1.def.accent, 6, 3);
+  for (let i = 0; i < 3; i += 1) fx.update();
 }
 
 /** The end of a match: Brutus is down, Kira takes the arena 2–1. */
@@ -109,6 +128,9 @@ function stageKo(game, helpers) {
   game.p2.meter = 30;
   endRound(game.p1, 'ko');
   game.fx.spark(game.p2.x, game.p2.y - 60, game.p1.def.accent, 18, 8);
+  game.fx.ring(game.p2.x, game.p2.y - 60, game.p1.def.color);
+  // Same frozen-frame treatment as the cover: spread the burst before it is seen.
+  for (let i = 0; i < 6; i += 1) game.fx.update();
 }
 
 export function stageShot(game, name, helpers) {

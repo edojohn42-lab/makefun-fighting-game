@@ -91,6 +91,10 @@ function endRound(winner, reason) {
   game.phaseT = 0;
   game.fx.flash = 10;
   game.fx.addShake(10);
+  // The KO moment gets the full treatment: a held breath of hitstop, then the
+  // world resumes at half speed while the loser settles.
+  game.fx.hitstop = 11;
+  game.fx.slowmo = 26;
   showBanner(reason === 'time' ? 'TIME UP!' : 'K.O.!', `${winner.def.name} takes round ${game.round}`, winner.def.color, 150);
   sound.ko();
   announce(`${winner.def.name} wins round ${game.round}.`);
@@ -118,6 +122,12 @@ function quitToMenu() {
 function updateFight() {
   const { p1, p2, fx } = game;
   game.phaseT += 1;
+
+  // Slow motion (armed by a KO) runs the world at half speed for its duration.
+  if (fx.slowmo > 0) {
+    fx.slowmo -= 1;
+    if (game.frame % 2 === 0) return;
+  }
 
   // Hitstop freezes the fighters for a few frames after a heavy hit: the punch
   // lands, the world holds its breath, then the fight resumes.
@@ -159,6 +169,11 @@ function updateFight() {
 
   // Phase 'fight': the clock runs, the pads are live.
   game.timerFrames -= 1;
+  // The last ten seconds tick aloud, faster in the final three.
+  if (game.timerFrames > 0 && game.timerFrames % 60 === 0) {
+    const secsLeft = game.timerFrames / 60;
+    if (secsLeft <= 10) sound.countdownTick(secsLeft <= 3);
+  }
   const pad1 = input.pad(1, p1.facing);
   const pad2 = p2.isCPU ? p2.aiPad(p1, game.frame) : input.pad(2, p2.facing);
   foldBuffers(p1, pad1, 1);
@@ -176,6 +191,14 @@ function updateFight() {
     if (hit.blocked) sound.blockHit();
     else if (hit.move.damage >= 10) sound.heavyHit();
     else sound.lightHit();
+  }
+  // A swing whose active window closes on empty air whooshes, once per move.
+  for (const f of [p1, p2]) {
+    if (f.state === 'attack' && f.move && !f.move.whooshed
+      && f.stateT >= f.move.def.startup + f.move.def.active && f.move.hitsLanded === 0) {
+      f.move.whooshed = true;
+      sound.whoosh();
+    }
   }
   fx.updateProjectiles([p1, p2]);
   fx.update();

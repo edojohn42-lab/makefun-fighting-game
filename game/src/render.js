@@ -574,8 +574,8 @@ export function drawHowTo(ctx, hoverBack) {
   ctx.fillRect(0, 0, ARENA.width, ARENA.height);
   outlineText(ctx, 'HOW TO PLAY', ARENA.width / 2, 80, 52, '#ffb347');
   const cols = [
-    { title: 'PLAYER 1 — left side', rows: [['Move', 'A / D'], ['Jump', 'W'], ['Block (hold back)', 'S or hold A away'], ['Light attack', 'F'], ['Heavy attack', 'G'], ['Special — 25 meter', 'H'], ['Super — full meter', 'J'], ['Dash', 'tap A A / D D']] },
-    { title: 'PLAYER 2 — right side', rows: [['Move', '← / →'], ['Jump', '↑'], ['Block (hold back)', '↓ or hold ← away'], ['Light attack', ','], ['Heavy attack', '.'], ['Special — 25 meter', '/'], ['Super — full meter', 'Right Shift'], ['Dash', 'tap ← ← / → →']] },
+    { title: 'PLAYER 1 — left side', rows: [['Move', 'A / D'], ['Jump', 'W'], ['Block (hold back)', 'hold away from foe'], ['Light attack', 'F'], ['Heavy attack', 'G'], ['Special — 25 meter', 'H'], ['Super — full meter', 'J'], ['Dash', 'tap A A / D D']] },
+    { title: 'PLAYER 2 — right side', rows: [['Move', '← / →'], ['Jump', '↑'], ['Block (hold back)', 'hold away from foe'], ['Light attack', ','], ['Heavy attack', '.'], ['Special — 25 meter', '/'], ['Super — full meter', 'Right Shift'], ['Dash', 'tap ← ← / → →']] },
   ];
   cols.forEach((col, ci) => {
     const x0 = 140 + ci * 560;
