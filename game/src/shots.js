@@ -1,0 +1,125 @@
+// shots.js — the staged scenes behind ?shot=fight|select|special|ko, used to take the
+// entry's screenshots. Each scene is built from the ordinary parts — real fighters,
+// real moves, real particles — then frozen, so the frame is a true moment of the game
+// and the same scene always lands on the same frame. Nothing here is drawn that the
+// game cannot do in play.
+
+import { Effects } from './combat.js';
+
+function idlePad() {
+  return {
+    left: false, right: false, up: false, down: false, toward: false, away: false,
+    block: false, crouch: false, light: false, heavy: false, special: false,
+    super: false, jumpPressed: false, dash: 0,
+  };
+}
+
+function baseFight(game, helpers, i1, i2, x1, x2) {
+  const { Fighter, FIGHTERS } = helpers;
+  game.p1 = new Fighter(FIGHTERS[i1], 1, x1);
+  game.p2 = new Fighter(FIGHTERS[i2], 2, x2);
+  game.fx = new Effects();
+  game.screen = 'fight';
+  game.phase = 'fight';
+  game.phaseT = 10;
+  game.p1.facing = 1;
+  game.p2.facing = -1;
+}
+
+/** The cover: Kira's heavy kick connects on Brutus mid-round, sparks flying. */
+function stageFight(game, helpers) {
+  baseFight(game, helpers, 0, 1, 560, 700);
+  const { p1, p2, fx } = game;
+  game.round = 2;
+  game.timerFrames = Math.round(72.4 * 60);
+  p1.roundsWon = 1;
+  p2.roundsWon = 1;
+  p1.hp = 88;
+  p2.hp = 62;
+  p1._ghost = 88;
+  p2._ghost = 71;
+  p1.meter = 64;
+  p2.meter = 40;
+  p1.combo = 3;
+  p1.comboTimer = 70;
+  // Kira is one frame into the active window of her heavy kick; Brutus is reeling.
+  p1.move = { def: p1.def.heavy, kind: 'heavy', hitsLanded: 1, lastHitFrame: p1.def.heavy.startup };
+  p1.state = 'attack';
+  p1.stateT = p1.def.heavy.startup + 1;
+  p2.state = 'hit';
+  p2.stateT = 3;
+  p2.stunT = p1.def.heavy.hitstun;
+  p2.flashT = 0; // keep Brutus his own colour in the frozen frame; the sparks sell the hit
+  p2.vx = 4;
+  fx.spark(p2.x - 30, p2.y - p2.height * 0.62, p1.def.accent, 22, 9);
+  fx.ring(p2.x - 30, p2.y - p2.height * 0.62, p1.def.color);
+  fx.floater(p2.x, p2.y - p2.height - 18, '11', p1.def.accent, true);
+  fx.floater(p1.x - 95, p1.y - p1.height - 64, '3 HITS!', '#ffd94a', true);
+  fx.addShake(4);
+}
+
+/** The select screen, Kira picked for P1 and Volta for P2. */
+function stageSelect(game, helpers) {
+  game.screen = 'select';
+  game.sel.p1 = 0;
+  game.sel.p2 = 2;
+  game.sel.hover = 2;
+  game.cpu = false;
+}
+
+/** Volta's Arc Bolt crosses the arena at Mira, both meters full. */
+function stageSpecial(game, helpers) {
+  baseFight(game, helpers, 2, 3, 320, 960);
+  const { p1, p2, fx } = game;
+  game.round = 1;
+  game.timerFrames = Math.round(58.2 * 60);
+  p1.hp = 95;
+  p2.hp = 80;
+  p1._ghost = 95;
+  p2._ghost = 80;
+  p1.meter = 100;
+  p2.meter = 100;
+  p1.move = { def: p1.def.special, kind: 'special', hitsLanded: 0, projectileSpawned: true };
+  p1.state = 'attack';
+  p1.stateT = p1.def.special.startup + 2;
+  p2.state = 'jump';
+  p2.stateT = 8;
+  p2.y = 480;
+  p2.vy = -6;
+  fx.spawnProjectile(p1, p1.def.special, 1);
+  const pr = fx.projectiles[0];
+  pr.x = 620;
+  fx.spark(620, pr.y, p1.def.accent, 10, 5);
+  fx.spark(400, pr.y, p1.def.accent, 6, 3);
+}
+
+/** The end of a match: Brutus is down, Kira takes the arena 2–1. */
+function stageKo(game, helpers) {
+  const { startMatch, endRound } = helpers;
+  startMatch();
+  game.round = 3;
+  game.timerFrames = Math.round(34.7 * 60);
+  game.p1.roundsWon = 1;
+  game.p2.roundsWon = 1;
+  game.p1.hp = 41;
+  game.p1._ghost = 41;
+  game.p1.meter = 72;
+  game.p2.hp = 0;
+  game.p2._ghost = 8;
+  game.p2.meter = 30;
+  endRound(game.p1, 'ko');
+  game.fx.spark(game.p2.x, game.p2.y - 60, game.p1.def.accent, 18, 8);
+}
+
+export function stageShot(game, name, helpers) {
+  if (name === 'fight') stageFight(game, helpers);
+  else if (name === 'select') stageSelect(game, helpers);
+  else if (name === 'special') stageSpecial(game, helpers);
+  else if (name === 'ko') stageKo(game, helpers);
+  else {
+    // Unknown shot name: show the title screen rather than a blank page.
+    game.screen = 'title';
+  }
+}
+
+export { idlePad };
