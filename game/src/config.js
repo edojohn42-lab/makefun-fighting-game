@@ -1,328 +1,211 @@
-// config.js — every number that defines Paper Clash: Origami Desk Fighters: the desk
-// arena, the clock, and the four folded fighters' paper bodies and movesets. Nothing
-// here draws or updates; it only says what the fighters are, so balancing is one file
-// of edits. Every move carries a name, a damage and a reach in centimetres — the desk
-// is measured on the ruler the fighters stand on, and the game calls the numbers out
-// on paper caption tags whenever a move lands. Reaches run 3 cm (a throw) to 14 cm
-// (the longest fold) for strikes, and up to 52 cm for a dart shot across the desk.
-// Each fighter's paper grammage (GSM) sets its class: light sheet, fast and fragile;
-// heavy card, slow and hard to crease.
-
-export const ARENA = {
-  width: 1280,
-  height: 720,
-  groundY: 612, // y of the ruler the fighters stand on
-  leftWall: 70,
-  rightWall: 1210,
-  gravity: 0.85,
-  rulerCm: 75, // the ruler spans 0..75 cm between the walls
-};
-
-export const MATCH = {
-  roundTime: 99, // seconds on the clock each round
-  roundsToWin: 2, // best of 3
-  maxMeter: 100,
-  meterOnHit: 14,
-  meterOnBlock: 6,
-  meterOnTakeHit: 8,
-  chipPercent: 0.12, // blocked hits still deal this share of damage
-  // Parry: blocking JUST as a hit lands (within parryWindow frames of raising the
-  // fan) turns the hit back on its maker — the attacker takes parryDamage, is
-  // knocked into parryStun frames of hitstun, and the defender banks FOLD meter.
-  parryWindow: 8,
-  parryDamage: 6,
-  parryStun: 18,
-  parryMeter: 25,
-  // Crease (guard) meter: blocked hits crease the paper fan, shown in the HUD as
-  // CREASE n OF 5 pips. When a fighter's crease runs out the fan crumples —
-  // CREASE BREAK — and the fighter is stunned, wide open to a guaranteed punish,
-  // while the crease slowly re-folds itself.
-  creaseMax: 100,
-  creasePerDamage: 2.4, // crease lost per point of blocked damage
-  creaseBreakStun: 58,
-  creaseRefold: 55, // crease a fighter gets back after a break
-  creaseRegen: 0.12, // per frame while not blocking
-  walkSpeed: 3.4,
-  jumpSpeed: -15.5,
-  dashSpeed: 11,
-};
-
-// A move: how long before the hit lands (startup), how long it can hit (active), how
-// long you are stuck afterwards (recovery), what it does when it connects, and its
-// reach in centimetres for the caption tag and the ruler bracket. Projectile moves
-// are flagged `shot`: their captions read the reach as a shot across the desk.
-export const MOVE_TEMPLATE = {
-  light: { damage: 5, range: 64, reachCm: 10, startup: 5, active: 4, recovery: 9, hitstun: 13, blockstun: 9, knockback: 3.2, launch: 0, meter: 10 },
-  heavy: { damage: 11, range: 88, reachCm: 13, startup: 11, active: 5, recovery: 18, hitstun: 20, blockstun: 14, knockback: 7, launch: -6, meter: 16 },
-};
-
-// Four original origami fighters, folded from different weights of paper: Hane the
-// crane (70 GSM) is the zoner, all darts and distance; Pon the frog (90 GSM) owns
-// the air; Inari the fox (140 GSM) is the fast all-rounder; Tsuno the bull
-// (300 GSM) is heavy card that barely creases. Eleven moves each — 44 in all.
-export const FIGHTERS = [
-  {
-    id: 'hane',
-    name: 'HANE',
-    title: 'Origami Crane',
-    arch: 'ZONER',
-    gsm: 70,
-    color: '#e84a5f',
-    dark: '#8e2438',
-    accent: '#ffd166',
-    paper: '#fdf6ec',
-    height: 158,
-    width: 54,
-    speed: 4.3,
-    jump: -16.5,
-    health: 92,
-    blurb: '70 GSM tissue-light. The fastest sheet on the desk, kept alive by its darts.',
-    light: { name: 'Wing Peck', ...MOVE_TEMPLATE.light, damage: 5, range: 64, reachCm: 10, startup: 4, recovery: 8 },
-    heavy: { name: 'Beak Lance', ...MOVE_TEMPLATE.heavy, damage: 10, range: 92, reachCm: 13, startup: 10, recovery: 16, launch: -5 },
-    low: { name: 'Sweep Fold', damage: 6, range: 70, reachCm: 11, startup: 7, active: 4, recovery: 12, hitstun: 15, blockstun: 10, knockback: 4, launch: 0, meter: 10 },
-    airLight: { name: 'Peck Tap', damage: 4, range: 62, reachCm: 9, startup: 3, active: 4, recovery: 8, hitstun: 12, blockstun: 8, knockback: 3, launch: 0, meter: 10 },
-    airHeavy: { name: 'Dive Beak', damage: 10, range: 88, reachCm: 13, startup: 9, active: 6, recovery: 14, hitstun: 18, blockstun: 12, knockback: 6, launch: -8, meter: 16 },
-    dashAttack: { name: 'Glide Slash', damage: 8, range: 84, reachCm: 12, startup: 4, active: 5, recovery: 12, hitstun: 15, blockstun: 10, knockback: 5, launch: 0, meter: 12, kind: 'dash' },
-    special: {
-      id: 'paper-dart', name: 'Paper Dart', cost: 25, damage: 7, range: 520, reachCm: 48,
-      startup: 13, active: 4, recovery: 27, hitstun: 16, blockstun: 12, knockback: 4, launch: 0,
-      kind: 'projectile', speed: 10.5, shot: true, desc: 'A dart folded from a receipt, shot the length of the desk.',
-    },
-    special2: {
-      id: 'dart-fan', name: 'Dart Fan', cost: 25, damage: 9, range: 520, reachCm: 48,
-      startup: 11, active: 4, recovery: 24, hitstun: 17, blockstun: 12, knockback: 4, launch: 0,
-      kind: 'projectile', speed: 10.5, hits: 2, shot: true, desc: 'The air special: a double-thick dart thrown on the way down.',
-    },
-    throwMove: { name: 'Paper Snatch', damage: 9, range: 58, reachCm: 3, startup: 6, active: 3, recovery: 20, hitstun: 24, blockstun: 0, knockback: 8, launch: -5, meter: 12, kind: 'throw' },
-    super: {
-      id: 'thousand-wing', name: 'Thousand-Wing Flurry', cost: 100, damage: 26, range: 560, reachCm: 52,
-      startup: 14, active: 6, recovery: 26, hitstun: 28, blockstun: 18, knockback: 8, launch: -7,
-      kind: 'projectile', speed: 15, shot: true, desc: 'One enormous dart, folded a thousand times. The crane FOLD super.',
-    },
-    unique: {
-      id: 'mirror-fold', name: 'Mirror Fold Peck', cost: 25, damage: 12, range: 112, reachCm: 14,
-      startup: 9, active: 12, recovery: 18, hitstun: 20, blockstun: 13, knockback: 6, launch: -4,
-      kind: 'multi', hits: 3, desc: 'Hane refolds mid-pose and pecks three times from the mirror crease.',
-    },
-  },
-  {
-    id: 'tsuno',
-    name: 'TSUNO',
-    title: 'Origami Bull',
-    arch: 'HEAVY',
-    gsm: 300,
-    color: '#5b7fa6',
-    dark: '#2e4356',
-    accent: '#f4a259',
-    paper: '#eef3f8',
-    height: 172,
-    width: 78,
-    speed: 2.8,
-    jump: -13.5,
-    health: 125,
-    blurb: '300 GSM mounting card. Barely folds, barely creases, hits like a dropped book.',
-    light: { name: 'Horn Jab', ...MOVE_TEMPLATE.light, damage: 7, range: 76, reachCm: 11, startup: 7, recovery: 12, hitstun: 15, knockback: 4.5 },
-    heavy: { name: 'Mountain Horn', ...MOVE_TEMPLATE.heavy, damage: 15, range: 102, reachCm: 14, startup: 15, recovery: 27, hitstun: 24, knockback: 10, launch: -8 },
-    low: { name: 'Hoof Sweep', damage: 8, range: 80, reachCm: 12, startup: 10, active: 4, recovery: 16, hitstun: 17, blockstun: 12, knockback: 6, launch: 0, meter: 10 },
-    airLight: { name: 'Horn Tap', damage: 6, range: 74, reachCm: 10, startup: 6, active: 4, recovery: 10, hitstun: 14, blockstun: 9, knockback: 4.5, launch: 0, meter: 10 },
-    airHeavy: { name: 'Bull Drop', damage: 14, range: 98, reachCm: 13, startup: 13, active: 6, recovery: 20, hitstun: 22, blockstun: 14, knockback: 9, launch: -9, meter: 16 },
-    dashAttack: { name: 'Charging Shoulder', damage: 11, range: 98, reachCm: 14, startup: 6, active: 6, recovery: 16, hitstun: 19, blockstun: 13, knockback: 8, launch: -4, meter: 12, kind: 'dash' },
-    special: {
-      id: 'desk-quake', name: 'Desk Quake', cost: 25, damage: 13, range: 126, reachCm: 13,
-      startup: 16, active: 6, recovery: 22, hitstun: 24, blockstun: 16, knockback: 9, launch: -9,
-      kind: 'slam', desc: 'Both front folds into the desk. A shockwave that launches anyone close.',
-    },
-    special2: {
-      id: 'meteor-fold-drop', name: 'Meteor Fold Drop', cost: 25, damage: 15, range: 102, reachCm: 13,
-      startup: 10, active: 8, recovery: 22, hitstun: 24, blockstun: 15, knockback: 9, launch: -10,
-      kind: 'slam', desc: 'The air special: the whole bull comes down like a dropped book.',
-    },
-    throwMove: { name: 'Horn Toss', damage: 12, range: 64, reachCm: 4, startup: 8, active: 3, recovery: 24, hitstun: 26, blockstun: 0, knockback: 11, launch: -8, meter: 12, kind: 'throw' },
-    super: {
-      id: 'mountain-fold-charge', name: 'Mountain Fold Charge', cost: 100, damage: 30, range: 222, reachCm: 14,
-      startup: 14, active: 26, recovery: 34, hitstun: 32, blockstun: 20, knockback: 13, launch: -11,
-      kind: 'dash', hits: 4, desc: 'An unstoppable horn charge that carries the foe to the end of the ruler.',
-    },
-    unique: {
-      id: 'iron-crease-stomp', name: 'Iron Crease Stomp', cost: 25, damage: 14, range: 112, reachCm: 12,
-      startup: 14, active: 6, recovery: 22, hitstun: 24, blockstun: 16, knockback: 9, launch: -9,
-      kind: 'slam', desc: 'One hoof, folded double-thick, straight through the desk mat.',
-    },
-  },
-  {
-    id: 'inari',
-    name: 'INARI',
-    title: 'Origami Fox',
-    arch: 'ALL-ROUNDER',
-    gsm: 140,
-    color: '#e07b39',
-    dark: '#8a4416',
-    accent: '#7ef0ff',
-    paper: '#fdf1e3',
-    height: 150,
-    width: 56,
-    speed: 3.9,
-    jump: -15.5,
-    health: 108,
-    blurb: '140 GSM all-rounder. Nine tails, no gaps: fast in, fast out, gone.',
-    light: { name: 'Tail Whip', ...MOVE_TEMPLATE.light, damage: 5, range: 62, reachCm: 12, startup: 4, recovery: 8 },
-    heavy: { name: 'Nine-Tail Swipe', ...MOVE_TEMPLATE.heavy, damage: 11, range: 96, reachCm: 14, startup: 12, recovery: 18, hitstun: 19, knockback: 6 },
-    low: { name: 'Low Tail Sweep', damage: 6, range: 78, reachCm: 12, startup: 7, active: 4, recovery: 12, hitstun: 15, blockstun: 10, knockback: 4, launch: 0, meter: 10 },
-    airLight: { name: 'Paw Tap', damage: 5, range: 70, reachCm: 11, startup: 4, active: 4, recovery: 8, hitstun: 13, blockstun: 9, knockback: 3.2, launch: 0, meter: 10 },
-    airHeavy: { name: 'Foxfire Dive', damage: 11, range: 96, reachCm: 13, startup: 11, active: 5, recovery: 16, hitstun: 19, blockstun: 13, knockback: 6, launch: -7, meter: 16 },
-    dashAttack: { name: 'Sly Dash Bite', damage: 8, range: 86, reachCm: 12, startup: 5, active: 5, recovery: 12, hitstun: 15, blockstun: 10, knockback: 5, launch: 0, meter: 12, kind: 'dash' },
-    special: {
-      id: 'tail-cyclone', name: 'Tail Cyclone', cost: 25, damage: 11, range: 142, reachCm: 13,
-      startup: 9, active: 12, recovery: 18, hitstun: 19, blockstun: 13, knockback: 7, launch: -4,
-      kind: 'dash', desc: 'All nine tails spin the fox through the guard line in one charge.',
-    },
-    special2: {
-      id: 'aerial-tail-spin', name: 'Aerial Tail Spin', cost: 25, damage: 12, range: 100, reachCm: 12,
-      startup: 8, active: 14, recovery: 16, hitstun: 19, blockstun: 12, knockback: 6, launch: -5,
-      kind: 'multi', hits: 3, desc: 'The air special: three tail arcs on the way down.',
-    },
-    throwMove: { name: 'Tail Snare', damage: 9, range: 60, reachCm: 3, startup: 6, active: 3, recovery: 20, hitstun: 24, blockstun: 0, knockback: 8, launch: -5, meter: 12, kind: 'throw' },
-    super: {
-      id: 'nine-tail-storm', name: 'Nine-Tail Origami Storm', cost: 100, damage: 24, range: 200, reachCm: 14,
-      startup: 13, active: 30, recovery: 28, hitstun: 28, blockstun: 18, knockback: 8, launch: -6,
-      kind: 'multi', hits: 6, desc: 'Six tails, six arcs, one storm. The fox FOLD super.',
-    },
-    unique: {
-      id: 'clone-feint', name: 'Paper Clone Feint', cost: 25, damage: 12, range: 132, reachCm: 13,
-      startup: 8, active: 8, recovery: 18, hitstun: 19, blockstun: 12, knockback: 7, launch: -4,
-      kind: 'dash', desc: 'A paper double takes the hit line while the real fox folds in from behind.',
-    },
-  },
-  {
-    id: 'pon',
-    name: 'PON',
-    title: 'Origami Frog',
-    arch: 'AERIALIST',
-    gsm: 90,
-    color: '#3ec98f',
-    dark: '#14663f',
-    accent: '#ffe066',
-    paper: '#e9f9f0',
-    height: 138,
-    width: 84,
-    speed: 4.0,
-    jump: -17.5,
-    health: 104,
-    doubleJump: true,
-    blurb: '90 GSM and born bouncing. Double jump, huge leaps, dives out of the lamplight.',
-    light: { name: 'Palm Slap', ...MOVE_TEMPLATE.light, damage: 5, range: 70, reachCm: 10, startup: 4, recovery: 8 },
-    heavy: { name: 'Leap Kick', ...MOVE_TEMPLATE.heavy, damage: 12, range: 96, reachCm: 13, startup: 10, recovery: 16, launch: -7 },
-    low: { name: 'Crouch Sweep', damage: 6, range: 76, reachCm: 11, startup: 7, active: 4, recovery: 12, hitstun: 15, blockstun: 10, knockback: 4, launch: 0, meter: 10 },
-    airLight: { name: 'Toe Tap', damage: 5, range: 68, reachCm: 9, startup: 4, active: 4, recovery: 7, hitstun: 12, blockstun: 8, knockback: 3, launch: 0, meter: 10 },
-    airHeavy: { name: 'Pond Dive', damage: 12, range: 96, reachCm: 13, startup: 9, active: 7, recovery: 13, hitstun: 19, blockstun: 12, knockback: 7, launch: -8, meter: 16 },
-    dashAttack: { name: 'Hop Tackle', damage: 9, range: 92, reachCm: 12, startup: 5, active: 5, recovery: 13, hitstun: 16, blockstun: 11, knockback: 6, launch: -3, meter: 12, kind: 'dash' },
-    special: {
-      id: 'lotus-kick', name: 'Lotus Kick', cost: 25, damage: 13, range: 114, reachCm: 13,
-      startup: 6, active: 12, recovery: 14, hitstun: 19, blockstun: 13, knockback: 7, launch: -6,
-      kind: 'dive', desc: 'A spinning dive kick off an invisible lily pad. Deadly from above.',
-    },
-    special2: {
-      id: 'double-lotus-dive', name: 'Double Lotus Dive', cost: 25, damage: 13, range: 106, reachCm: 13,
-      startup: 6, active: 12, recovery: 15, hitstun: 20, blockstun: 13, knockback: 7, launch: -7,
-      kind: 'dive', desc: 'The air special: two folds, two kicks, one long green arc.',
-    },
-    throwMove: { name: 'Lily Pad Flip', damage: 11, range: 62, reachCm: 3, startup: 7, active: 3, recovery: 21, hitstun: 24, blockstun: 0, knockback: 9, launch: -6, meter: 12, kind: 'throw' },
-    super: {
-      id: 'lotus-slam', name: 'Lotus Slam', cost: 100, damage: 24, range: 202, reachCm: 14,
-      startup: 14, active: 30, recovery: 28, hitstun: 26, blockstun: 16, knockback: 6, launch: -5,
-      kind: 'multi', hits: 6, desc: 'Six pond-petal slams fold the foe flat. The frog FOLD super.',
-    },
-    unique: {
-      id: 'spring-fold-leap', name: 'Spring Fold Leap', cost: 25, damage: 12, range: 122, reachCm: 13,
-      startup: 7, active: 12, recovery: 16, hitstun: 19, blockstun: 13, knockback: 7, launch: -6,
-      kind: 'dive', desc: 'Pon compresses like a spring, then unfolds straight through the guard line.',
-    },
-  },
+export const ARENA={width:1280,height:720,groundY:612,leftWall:70,rightWall:1210,gravity:0.85,rulerCm:75};
+export const MATCH={
+roundTime:99,roundsToWin:2,maxMeter:100,meterOnHit:14,meterOnBlock:6,meterOnTakeHit:8,
+chipPercent:0.12,parryWindow:8,parryDamage:6,parryStun:18,parryMeter:25,
+creaseMax:100,creasePerDamage:2.0,creaseBreakStun:58,creaseRefold:55,creaseRegen:0.12,
+walkSpeed:3.4,jumpSpeed:-15.5,dashSpeed:11};
+const D={
+light:{damage:5,range:64,reachCm:10,startup:5,active:4,recovery:9,hitstun:13,blockstun:9,knockback:3.2,launch:0,meter:10},
+heavy:{damage:11,range:88,reachCm:13,startup:11,active:5,recovery:18,hitstun:20,blockstun:14,knockback:7,launch:-6,meter:16},
+low:{damage:6,range:74,reachCm:11,startup:7,active:4,recovery:12,hitstun:15,blockstun:10,knockback:4,launch:0,meter:10},
+airLight:{damage:5,range:66,reachCm:10,startup:4,active:4,recovery:8,hitstun:12,blockstun:8,knockback:3,launch:0,meter:10},
+airHeavy:{damage:11,range:94,reachCm:13,startup:10,active:6,recovery:15,hitstun:19,blockstun:12,knockback:6.5,launch:-8,meter:16},
+dashAttack:{damage:8,range:88,reachCm:12,startup:5,active:5,recovery:12,hitstun:15,blockstun:10,knockback:5,launch:0,meter:12,kind:'dash'},
+throwMove:{damage:10,range:60,reachCm:3,startup:6,active:3,recovery:20,hitstun:24,blockstun:0,knockback:8,launch:-5,meter:12,kind:'throw'}};
+const K=['name','damage','range','reachCm','startup','active','recovery','hitstun','blockstun','knockback','launch','meter'];
+function mv(slot,a){const o={...D[slot]};for(let i=0;i<a.length;i+=1){if(a[i]!=null)o[K[i]]=a[i];}return o;}
+export const FIGHTERS=[
+{id:'hane',name:'HANE',title:'Origami Crane',arch:'ZONER',gsm:70,color:'#e84a5f',dark:'#8e2438',accent:'#ffd166',paper:'#fdf6ec',height:158,width:54,speed:4.3,jump:-16.5,health:112,rule:'dart',ruleName:'DART RETURN',ruleText:'Every dart that connects refunds 6 FOLD.',blurb:'70 GSM tissue-light. The fastest sheet on the desk.',
+light:mv('light',['Wing Peck',null,null,null,4,null,8]),
+heavy:mv('heavy',['Beak Lance',12,92,null,10,null,16,null,null,null,-5]),
+low:mv('low',['Sweep Fold',null,70]),
+airLight:mv('airLight',['Peck Tap',4,62,9,3]),
+airHeavy:mv('airHeavy',['Dive Beak',10,88,null,9,null,14,18,null,6]),
+dashAttack:mv('dashAttack',['Glide Slash',null,84,null,4]),
+special:{id:'paper-dart',name:'Paper Dart',cost:25,damage:10,range:520,reachCm:48,startup:13,active:4,recovery:20,hitstun:16,blockstun:12,knockback:4,launch:0,kind:'projectile',speed:14,shot:true},
+special2:{id:'dart-fan',name:'Dart Fan',cost:25,damage:11,range:520,reachCm:48,startup:11,active:4,recovery:24,hitstun:17,blockstun:12,knockback:4,launch:0,kind:'projectile',speed:14,hits:2,shot:true},
+throwMove:mv('throwMove',['Paper Snatch',9,58]),
+super:{id:'thousand-wing',name:'Thousand-Wing Flurry',cost:100,damage:28,range:560,reachCm:52,startup:14,active:6,recovery:26,hitstun:28,blockstun:18,knockback:8,launch:-7,kind:'projectile',speed:15,shot:true},
+unique:{id:'mirror-fold',name:'Mirror Fold Peck',cost:25,damage:12,range:112,reachCm:14,startup:9,active:12,recovery:18,hitstun:20,blockstun:13,knockback:6,launch:-4,kind:'multi',hits:3}},
+{id:'tsuno',name:'TSUNO',title:'Origami Bull',arch:'HEAVY',gsm:300,color:'#5b7fa6',dark:'#2e4356',accent:'#f4a259',paper:'#eef3f8',height:172,width:78,speed:2.8,jump:-13.5,health:118,rule:'armour',ruleName:'ARMOURED CHARGE',ruleText:'Its dash attack shrugs off hits mid-charge.',blurb:'300 GSM mounting card. Hits like a dropped book.',
+light:mv('light',['Horn Jab',7,76,11,7,null,12,15,null,4.5]),
+heavy:mv('heavy',['Mountain Horn',15,102,14,15,null,27,24,null,10,-8]),
+low:mv('low',['Hoof Sweep',8,80,12,10,null,16,17,12,6]),
+airLight:mv('airLight',['Horn Tap',6,74,null,6,null,10,14,9,4.5]),
+airHeavy:mv('airHeavy',['Bull Drop',14,98,null,13,null,20,22,14,9,-9]),
+dashAttack:mv('dashAttack',['Charging Shoulder',11,98,14,6,6,16,19,13,8,-4]),
+special:{id:'desk-quake',name:'Desk Quake',cost:25,damage:13,range:126,reachCm:13,startup:16,active:6,recovery:22,hitstun:24,blockstun:16,knockback:9,launch:-9,kind:'slam'},
+special2:{id:'meteor-fold-drop',name:'Meteor Fold Drop',cost:25,damage:15,range:102,reachCm:13,startup:10,active:8,recovery:22,hitstun:24,blockstun:15,knockback:9,launch:-10,kind:'slam'},
+throwMove:mv('throwMove',['Horn Toss',12,64,4,8,null,24,26,null,11,-8]),
+super:{id:'mountain-fold-charge',name:'Mountain Fold Charge',cost:100,damage:30,range:222,reachCm:14,startup:14,active:26,recovery:34,hitstun:32,blockstun:20,knockback:13,launch:-11,kind:'dash',hits:4},
+unique:{id:'iron-crease-stomp',name:'Iron Crease Stomp',cost:25,damage:14,range:112,reachCm:12,startup:14,active:6,recovery:22,hitstun:24,blockstun:16,knockback:9,launch:-9,kind:'slam'}},
+{id:'inari',name:'INARI',title:'Origami Fox',arch:'ALL-ROUNDER',gsm:140,color:'#e07b39',dark:'#8a4416',accent:'#7ef0ff',paper:'#fdf1e3',height:150,width:56,speed:3.9,jump:-15.5,health:108,rule:'tails',ruleName:'NINE TAILS',ruleText:'Every 9th hit of a combo deals +5 bonus damage.',blurb:'140 GSM all-rounder. Nine tails, no gaps.',
+light:mv('light',['Tail Whip',null,62,12,4,null,8]),
+heavy:mv('heavy',['Nine-Tail Swipe',null,96,14,12,null,null,19,null,6]),
+low:mv('low',['Low Tail Sweep',null,78,12]),
+airLight:mv('airLight',['Paw Tap',null,70,11,null,null,null,13,9,3.2]),
+airHeavy:mv('airHeavy',['Foxfire Dive',null,96,null,11,5,16,null,13,6,-7]),
+dashAttack:mv('dashAttack',['Sly Dash Bite',null,86]),
+special:{id:'tail-cyclone',name:'Tail Cyclone',cost:25,damage:11,range:142,reachCm:13,startup:9,active:12,recovery:18,hitstun:19,blockstun:13,knockback:7,launch:-4,kind:'dash'},
+special2:{id:'aerial-tail-spin',name:'Aerial Tail Spin',cost:25,damage:12,range:100,reachCm:12,startup:8,active:14,recovery:16,hitstun:19,blockstun:12,knockback:6,launch:-5,kind:'multi',hits:3},
+throwMove:mv('throwMove',['Tail Snare',9]),
+super:{id:'nine-tail-storm',name:'Nine-Tail Origami Storm',cost:100,damage:24,range:200,reachCm:14,startup:13,active:30,recovery:28,hitstun:28,blockstun:18,knockback:8,launch:-6,kind:'multi',hits:6},
+unique:{id:'clone-feint',name:'Paper Clone Feint',cost:25,damage:12,range:132,reachCm:13,startup:8,active:8,recovery:18,hitstun:19,blockstun:12,knockback:7,launch:-4,kind:'dash'}},
+{id:'pon',name:'PON',title:'Origami Frog',arch:'AERIALIST',gsm:90,color:'#3ec98f',dark:'#14663f',accent:'#ffe066',paper:'#e9f9f0',height:138,width:84,speed:4.0,jump:-17.5,health:90,doubleJump:true,rule:'spring',ruleName:'DOUBLE SPRING',ruleText:'Double jump: the second spring is pure folded elastic.',blurb:'90 GSM and born bouncing. Double jump and huge dives.',
+light:mv('light',['Palm Slap',null,70,null,4,null,8]),
+heavy:mv('heavy',['Leap Kick',11,96,null,10,null,16,null,null,null,-7]),
+low:mv('low',['Crouch Sweep',null,76]),
+airLight:mv('airLight',['Toe Tap',null,68,9,null,null,7]),
+airHeavy:mv('airHeavy',['Pond Dive',12,96,null,9,7,13,null,null,7]),
+dashAttack:mv('dashAttack',['Hop Tackle',9,92,null,null,null,13,16,11,6,-3]),
+special:{id:'lotus-kick',name:'Lotus Kick',cost:25,damage:10,range:114,reachCm:13,startup:6,active:12,recovery:14,hitstun:19,blockstun:13,knockback:7,launch:-6,kind:'dive'},
+special2:{id:'double-lotus-dive',name:'Double Lotus Dive',cost:25,damage:12,range:106,reachCm:13,startup:6,active:12,recovery:15,hitstun:20,blockstun:13,knockback:7,launch:-7,kind:'dive'},
+throwMove:mv('throwMove',['Lily Pad Flip',11,62,null,7,null,21,null,null,9,-6]),
+super:{id:'lotus-slam',name:'Lotus Slam',cost:100,damage:22,range:202,reachCm:14,startup:14,active:30,recovery:28,hitstun:26,blockstun:16,knockback:6,launch:-5,kind:'multi',hits:6},
+unique:{id:'spring-fold-leap',name:'Spring Fold Leap',cost:25,damage:12,range:122,reachCm:13,startup:7,active:12,recovery:16,hitstun:19,blockstun:13,knockback:7,launch:-6,kind:'dive'}},
+{id:'cho',name:'CHO',title:'Origami Butterfly',arch:'AERIALIST',gsm:60,color:'#e879c6',dark:'#8e3a74',accent:'#a5f2ff',paper:'#fdf0f7',height:148,width:46,speed:4.2,jump:-16,health:114,glide:true,airDash:true,rule:'glide',ruleName:'PAPER GLIDE',ruleText:'Glides on a held direction and air-dashes once per jump.',blurb:'60 GSM glassine. It rides the lamplight thermals.',
+light:mv('light',['Wing Brush',6,66,null,4,null,7]),
+heavy:mv('heavy',['Prism Wing Cut',12,90,null,10,null,15,null,null,null,-5]),
+low:mv('low',['Petal Sweep',5,72]),
+airLight:mv('airLight',['Antenna Tap',4,64,9,3]),
+airHeavy:mv('airHeavy',['Moth Dive',11,88,null,9,null,14,null,null,null,-7]),
+dashAttack:mv('dashAttack',['Glide Rake',7,86]),
+special:{id:'scale-dart',name:'Scale Dart',cost:25,damage:10,range:520,reachCm:44,startup:12,active:4,recovery:19,hitstun:15,blockstun:11,knockback:3,launch:0,kind:'projectile',speed:14,shot:true},
+special2:{id:'twin-scale-fan',name:'Twin Scale Fan',cost:25,damage:11,range:520,reachCm:44,startup:10,active:4,recovery:22,hitstun:16,blockstun:11,knockback:3,launch:0,kind:'projectile',speed:14,hits:2,shot:true},
+throwMove:mv('throwMove',['Silk Snatch',8,56]),
+super:{id:'monarch-tempest',name:'Monarch Tempest',cost:100,damage:27,range:540,reachCm:50,startup:13,active:6,recovery:24,hitstun:26,blockstun:17,knockback:7,launch:-6,kind:'projectile',speed:14,shot:true},
+unique:{id:'chrysalis-spin',name:'Chrysalis Spin',cost:25,damage:11,range:120,reachCm:13,startup:8,active:12,recovery:16,hitstun:18,blockstun:12,knockback:5,launch:-4,kind:'multi',hits:3}},
+{id:'kamakiri',name:'KAMAKIRI',title:'Origami Mantis',arch:'RUSHDOWN',gsm:80,color:'#8fce3c',dark:'#3f6216',accent:'#ffe066',paper:'#f2f9e4',height:164,width:48,speed:4.35,jump:-15.5,health:94,rule:'shred',ruleName:'CREASE SHRED',ruleText:'Its hits drain 60% more fan crease.',blurb:'80 GSM and all edges. Twin scythes that file fans down.',
+light:mv('light',['Scythe Flick',5,78,13,4]),
+heavy:mv('heavy',['Twin Scythe Cross',11,96,14,11]),
+low:mv('low',['Low Reap',6,80,13]),
+airLight:mv('airLight',['Blade Tap',4,70,11]),
+airHeavy:mv('airHeavy',['Guillotine Drop',11,92,null,10,null,null,null,null,null,-8]),
+dashAttack:mv('dashAttack',['Pounce Slash',8,90,13]),
+special:{id:'cross-cutter',name:'Cross Cutter',cost:25,damage:11,range:130,reachCm:14,startup:8,active:10,recovery:17,hitstun:18,blockstun:12,knockback:6,launch:-4,kind:'multi',hits:2},
+special2:{id:'aerial-guillotine',name:'Aerial Guillotine',cost:25,damage:12,range:104,reachCm:13,startup:8,active:12,recovery:15,hitstun:19,blockstun:12,knockback:6,launch:-6,kind:'multi',hits:2},
+throwMove:mv('throwMove',['Mantis Grip',10]),
+super:{id:'hundred-scythe',name:'Hundred Scythe Storm',cost:100,damage:25,range:190,reachCm:14,startup:12,active:28,recovery:26,hitstun:27,blockstun:17,knockback:8,launch:-6,kind:'multi',hits:6},
+unique:{id:'praying-strike',name:'Praying Strike',cost:25,damage:12,range:128,reachCm:14,startup:7,active:10,recovery:16,hitstun:19,blockstun:12,knockback:6,launch:-4,kind:'dash'}},
+{id:'komori',name:'KOMORI',title:'Origami Bat',arch:'ZONER',gsm:100,color:'#7a5fd0',dark:'#3d2a70',accent:'#8ef6ff',paper:'#efeaff',height:144,width:58,speed:3.8,jump:-16,health:118,rule:'echo',ruleName:'ECHO DISC',ruleText:'Its paper discs bounce off the desk edge and come back once.',blurb:'100 GSM night stock. Its discs refuse to leave.',
+light:mv('light',['Wing Slap',5,68,11]),
+heavy:mv('heavy',['Sonic Wing',11,92]),
+low:mv('low',['Heel Hook',6,74]),
+airLight:mv('airLight',['Fang Tap',4,66,10]),
+airHeavy:mv('airHeavy',['Night Dive',11,94,null,10,null,null,null,null,null,-8]),
+dashAttack:mv('dashAttack',['Swoop Bite',8,88]),
+special:{id:'echo-disc',name:'Echo Disc',cost:25,damage:11,range:500,reachCm:46,startup:13,active:4,recovery:20,hitstun:16,blockstun:12,knockback:4,launch:0,kind:'projectile',speed:12,shot:true,disc:true},
+special2:{id:'dive-disc',name:'Dive Disc',cost:25,damage:12,range:500,reachCm:46,startup:11,active:4,recovery:23,hitstun:16,blockstun:12,knockback:4,launch:0,kind:'projectile',speed:12,shot:true,disc:true},
+throwMove:mv('throwMove',['Wing Wrap',9,58]),
+super:{id:'disc-storm',name:'Midnight Disc Storm',cost:100,damage:27,range:540,reachCm:50,startup:14,active:6,recovery:25,hitstun:26,blockstun:17,knockback:7,launch:-5,kind:'projectile',speed:13,hits:3,shot:true,disc:true},
+unique:{id:'ultrasound-burst',name:'Ultrasound Burst',cost:25,damage:12,range:110,reachCm:12,startup:12,active:6,recovery:20,hitstun:22,blockstun:15,knockback:8,launch:-8,kind:'slam'}},
+{id:'kani',name:'KANI',title:'Origami Crab',arch:'GRAPPLER',gsm:220,color:'#e2543e',dark:'#7e2415',accent:'#ffd166',paper:'#fdeee6',height:146,width:88,speed:3.0,jump:-13.5,health:112,rule:'claw',ruleName:'CLAW LOCK',ruleText:'Pincer throws reach further and hit harder than any other fold.',blurb:'220 GSM and sideways. Once the pincer shuts, it is over.',
+light:mv('light',['Claw Snap',6,72,11,6]),
+heavy:mv('heavy',['Hammer Claw',12,94,null,13]),
+low:mv('low',['Leg Sweep',7,78,12]),
+airLight:mv('airLight',['Claw Tap',5,70,10]),
+airHeavy:mv('airHeavy',['Shell Drop',13,92,null,12,null,null,null,null,null,-9]),
+dashAttack:mv('dashAttack',['Sideways Rush',10,92,13]),
+special:{id:'claw-cyclone',name:'Claw Cyclone',cost:25,damage:12,range:120,reachCm:12,startup:10,active:12,recovery:18,hitstun:19,blockstun:13,knockback:6,launch:-4,kind:'multi',hits:3},
+special2:{id:'crab-hammerfall',name:'Crab Hammerfall',cost:25,damage:14,range:96,reachCm:12,startup:11,active:8,recovery:21,hitstun:23,blockstun:15,knockback:8,launch:-9,kind:'slam'},
+throwMove:mv('throwMove',['Pincer Lock',14,76,5,7,null,22,null,null,10,-6]),
+super:{id:'tidal-pincer',name:'Tidal Pincer Crush',cost:100,damage:27,range:200,reachCm:13,startup:13,active:24,recovery:30,hitstun:30,blockstun:19,knockback:11,launch:-9,kind:'dash',hits:3},
+unique:{id:'bubble-snap',name:'Bubble Snap',cost:25,damage:12,range:118,reachCm:12,startup:8,active:8,recovery:17,hitstun:19,blockstun:12,knockback:6,launch:-4,kind:'dash'}},
+{id:'kame',name:'KAME',title:'Origami Turtle',arch:'WALL',gsm:260,color:'#4e7a6a',dark:'#274435',accent:'#e8c87a',paper:'#eef5ee',height:140,width:92,speed:2.6,jump:-12.5,health:128,rule:'shell',ruleName:'SHELL WALL',ruleText:'Its fan creases at half rate — the shell takes the folding.',blurb:'260 GSM of patience. The oldest sheet; it outlasts.',
+light:mv('light',['Head Butt',6,66,10,6]),
+heavy:mv('heavy',['Shell Slam',14,88,12,14]),
+low:mv('low',['Tail Sweep',7,80,12]),
+airLight:mv('airLight',['Paddle Tap',5,66,10]),
+airHeavy:mv('airHeavy',['Pond Bomb',13,90,12,12,null,null,null,null,null,-9]),
+dashAttack:mv('dashAttack',['Shell Skid',10,90,12]),
+special:{id:'shell-bash',name:'Shell Guard Bash',cost:25,damage:12,range:104,reachCm:11,startup:13,active:6,recovery:20,hitstun:22,blockstun:15,knockback:8,launch:-7,kind:'slam'},
+special2:{id:'meteor-shell',name:'Meteor Shell',cost:25,damage:14,range:92,reachCm:12,startup:11,active:8,recovery:21,hitstun:23,blockstun:15,knockback:8,launch:-9,kind:'slam'},
+throwMove:mv('throwMove',['Shell Flip',11,62]),
+super:{id:'fortress-ram',name:'Island Fortress Ram',cost:100,damage:28,range:210,reachCm:13,startup:14,active:26,recovery:32,hitstun:30,blockstun:19,knockback:12,launch:-10,kind:'dash',hits:4},
+unique:{id:'ancient-snap',name:'Ancient Snap',cost:25,damage:13,range:108,reachCm:11,startup:11,active:10,recovery:19,hitstun:21,blockstun:14,knockback:7,launch:-5,kind:'multi',hits:2}},
+{id:'kabuto',name:'KABUTO',title:'Origami Beetle',arch:'BRUISER',gsm:280,color:'#c07f2e',dark:'#6e4514',accent:'#ffe9a8',paper:'#faf0dd',height:168,width:76,speed:3.0,jump:-13.5,health:98,rule:'poise',ruleName:'HORN POISE',ruleText:'Does not flinch while its heavy horn is winding up.',blurb:'280 GSM bronze card. A helm with a battering-ram horn.',
+light:mv('light',['Horn Flick',6,74,11]),
+heavy:mv('heavy',['Great Horn Upper',12,96,null,13,null,null,null,null,null,-9]),
+low:mv('low',['Leg Hook',7,78,12]),
+airLight:mv('airLight',['Beetle Tap',5,72,10]),
+airHeavy:mv('airHeavy',['Stag Drop',13,96,null,12,null,null,null,null,null,-9]),
+dashAttack:mv('dashAttack',['Rhino Rush',9,96,13]),
+special:{id:'horn-drill',name:'Horn Drill',cost:25,damage:12,range:128,reachCm:13,startup:11,active:12,recovery:19,hitstun:20,blockstun:13,knockback:7,launch:-5,kind:'multi',hits:3},
+special2:{id:'sky-horn-dive',name:'Sky Horn Dive',cost:25,damage:13,range:100,reachCm:12,startup:9,active:12,recovery:16,hitstun:20,blockstun:13,knockback:7,launch:-7,kind:'dive'},
+throwMove:mv('throwMove',['Horn Launch',12,64,4]),
+super:{id:'cataclysm-horn',name:'Cataclysm Horn Charge',cost:100,damage:25,range:218,reachCm:14,startup:14,active:26,recovery:33,hitstun:31,blockstun:20,knockback:12,launch:-10,kind:'dash',hits:4},
+unique:{id:'helm-crush',name:'Samurai Helm Crush',cost:25,damage:14,range:110,reachCm:12,startup:13,active:6,recovery:21,hitstun:23,blockstun:15,knockback:8,launch:-9,kind:'slam'}},
+{id:'moriko',name:'MORIKO',title:'Origami Owl',arch:'ZONER',gsm:120,color:'#8a6fc9',dark:'#463366',accent:'#e6dcff',paper:'#f4efff',height:150,width:62,speed:3.4,jump:-14.8,health:116,rule:'wings',ruleName:'SILENT WINGS',ruleText:'Air moves deal +10% damage.',blurb:'120 GSM violet stock. Hunts the top of the desk at night. Unlocks at ladder rung 5.',
+light:mv('light',['Talon Nip',5,70]),
+heavy:mv('heavy',['Wing Slam',13,94,null,11,null,17,null,null,null,-6]),
+low:mv('low',['Sweep Feather',6,76]),
+airLight:mv('airLight',['Peck Tap',5,66,9,3]),
+airHeavy:mv('airHeavy',['Talon Drop',13,90,null,10,null,15,18,null,6]),
+dashAttack:mv('dashAttack',['Glide Rush',9,92,null,5]),
+special:{id:'feather-dart',name:'Feather Dart',cost:25,damage:11,range:520,reachCm:48,startup:12,active:4,recovery:20,hitstun:16,blockstun:12,knockback:4,launch:0,kind:'projectile',speed:14,shot:true},
+special2:{id:'night-dive',name:'Night Dive',cost:25,damage:13,range:104,reachCm:12,startup:9,active:12,recovery:16,hitstun:20,blockstun:13,knockback:6,launch:-7,kind:'dive'},
+throwMove:mv('throwMove',['Owl Snatch',11,60]),
+super:{id:'silent-tempest',name:'Silent Tempest',cost:100,damage:10,range:210,reachCm:14,startup:13,active:24,recovery:30,hitstun:26,blockstun:18,knockback:9,launch:-8,kind:'dash',hits:3},
+unique:{id:'moon-feather',name:'Moon Feather',cost:25,damage:12,range:520,reachCm:48,startup:11,active:4,recovery:22,hitstun:17,blockstun:12,knockback:4,launch:0,kind:'projectile',speed:15,shot:true}},
+{id:'ryu',name:'RYU',title:'Origami Dragon',arch:'ALL-ROUNDER',gsm:160,color:'#3f9e63',dark:'#1d5c36',accent:'#c9ffd9',paper:'#effff3',height:160,width:68,speed:3.4,jump:-13.8,health:112,rule:'coil',ruleName:'COIL CURRENT',ruleText:'Every 4th hit of a combo deals +4 damage.',blurb:'160 GSM emerald stock. A river dragon folded from one sheet. Unlocks at ladder rung 8.',
+light:mv('light',['Claw Swipe',6,74]),
+heavy:mv('heavy',['Tail Sweep',13,98,null,12,null,18,null,null,null,-6]),
+low:mv('low',['Coil Trip',7,80]),
+airLight:mv('airLight',['Wing Claw',5,70,9,3]),
+airHeavy:mv('airHeavy',['Dragon Drop',12,94,null,10,null,16,19,null,6]),
+dashAttack:mv('dashAttack',['Serpent Rush',11,98,null,5]),
+special:{id:'scale-fang',name:'Scale Fang',cost:25,damage:8,range:104,reachCm:12,startup:10,active:10,recovery:18,hitstun:18,blockstun:12,knockback:5,launch:0,kind:'multi',hits:2},
+special2:{id:'sky-coil-dive',name:'Sky Coil Dive',cost:25,damage:12,range:104,reachCm:12,startup:9,active:12,recovery:16,hitstun:20,blockstun:13,knockback:6,launch:-7,kind:'dive'},
+throwMove:mv('throwMove',['Coil Crush',12,62]),
+super:{id:'tempest-coil',name:'Tempest Coil',cost:100,damage:7,range:216,reachCm:14,startup:13,active:26,recovery:32,hitstun:28,blockstun:19,knockback:10,launch:-9,kind:'dash',hits:4},
+unique:{id:'horn-gore',name:'Horn Gore',cost:25,damage:13,range:108,reachCm:12,startup:12,active:6,recovery:20,hitstun:22,blockstun:14,knockback:7,launch:-8,kind:'slam'}},
 ];
-
-export const FIGHTER_BY_ID = Object.fromEntries(FIGHTERS.map((f) => [f.id, f]));
-
-// The move slots in table order, with the input that throws each one per player.
-export const MOVE_SLOTS = [
-  { key: 'light', label: 'Light', p1: 'F', p2: ',' },
-  { key: 'heavy', label: 'Heavy', p1: 'G', p2: '.' },
-  { key: 'low', label: 'Low', p1: 'S+F', p2: '↓+,' },
-  { key: 'airLight', label: 'Air light', p1: 'AIR F', p2: 'AIR ,' },
-  { key: 'airHeavy', label: 'Air heavy', p1: 'AIR G', p2: 'AIR .' },
-  { key: 'dashAttack', label: 'Dash attack', p1: 'DASH F', p2: 'DASH ,' },
-  { key: 'special', label: 'Special', p1: 'H', p2: '/' },
-  { key: 'special2', label: 'Air special', p1: 'AIR H', p2: 'AIR /' },
-  { key: 'throwMove', label: 'Throw', p1: 'F+G', p2: ',+.' },
-  { key: 'unique', label: 'Unique', p1: 'S+H', p2: '↓+/' },
-  { key: 'super', label: 'FOLD super', p1: 'J', p2: 'SHIFT' },
-];
-
-// The content counts the select screen footer quotes — computed from the data
-// itself, so the line can never lie about the game it describes.
-export function contentLine() {
-  let min = Infinity;
-  let max = 0;
-  let moves = 0;
-  for (const f of FIGHTERS) {
-    for (const s of MOVE_SLOTS) {
-      const m = f[s.key];
-      if (!m) continue;
-      moves += 1;
-      min = Math.min(min, m.reachCm);
-      max = Math.max(max, m.reachCm);
-    }
-  }
-  return `${FIGHTERS.length} FIGHTERS · ${STAGES.length} STAGES · ${moves} MOVES · REACH ${min} TO ${max} CM`;
+export function isLocked(id,beaten){return id==='moriko'?beaten<5:id==='ryu'?beaten<8:false;}
+export const FIGHTER_BY_ID=Object.fromEntries(FIGHTERS.map((f)=>[f.id,f]));
+export const MOVE_SLOTS=[
+{key:'light',label:'Light',p1:'F',p2:','},
+{key:'heavy',label:'Heavy',p1:'G',p2:'.'},
+{key:'low',label:'Low',p1:'S+F',p2:'↓+,'},
+{key:'airLight',label:'Air light',p1:'AIR F',p2:'AIR ,'},
+{key:'airHeavy',label:'Air heavy',p1:'AIR G',p2:'AIR .'},
+{key:'dashAttack',label:'Dash attack',p1:'DASH F',p2:'DASH ,'},
+{key:'special',label:'Special',p1:'H',p2:'/'},
+{key:'special2',label:'Air special',p1:'AIR H',p2:'AIR /'},
+{key:'throwMove',label:'Throw',p1:'F+G',p2:',+.'},
+{key:'unique',label:'Unique',p1:'S+H',p2:'↓+/'},
+{key:'super',label:'FOLD super',p1:'J',p2:'SHIFT'}];
+export const PATTERNS=['PLAIN','GRID','DOTS','STRIPES','BLOOM'];
+export const TRIAL_TYPES=[
+{name:'FIRST FOLDS',steps:['light','light','heavy'],meter:0},
+{name:'LAUNCH & JUGGLE',steps:['launcher','airLight','airHeavy'],meter:0},
+{name:'FOLD LINK',steps:['light','special'],meter:50,cancel:48},
+{name:'DASH IN, SNATCH',steps:['dash','throwMove'],meter:0},
+{name:'MASTER FOLD FINISH',steps:['super'],meter:100},
+{name:'CRISP PARRY',steps:['parry'],meter:0,script:'attack'}];
+export function contentLine(){
+let min=Infinity;let max=0;let moves=0;
+for(const f of FIGHTERS){for(const s of MOVE_SLOTS){const m=f[s.key];if(!m)continue;moves+=1;min=Math.min(min,m.reachCm);max=Math.max(max,m.reachCm);}}
+return `${FIGHTERS.length} FIGHTERS · ${STAGES.length} STAGES · ${moves} MOVES · REACH ${min} TO ${max} CM · ${TRIAL_TYPES.length*FIGHTERS.length} COMBO TRIALS`;
 }
-
-// The 7-rung CPU title ladder: who you meet, and how sharp their folds are.
-export const LADDER = [
-  { foe: 'pon', level: 1 },
-  { foe: 'hane', level: 1 },
-  { foe: 'inari', level: 2 },
-  { foe: 'tsuno', level: 2 },
-  { foe: 'hane', level: 2 },
-  { foe: 'inari', level: 3 },
-  { foe: 'tsuno', level: 3 },
-];
-
-export const STAGES = [
-  { id: 'night', name: 'NIGHT DESK' },
-  { id: 'window', name: 'RAIN WINDOW' },
-];
-
-// What each control does, shown on the menu and the select screen.
-export const CONTROLS = {
-  p1: [
-    ['Move', 'A / D'],
-    ['Jump', 'W'],
-    ['Block — fan (hold away)', 'hold away from foe'],
-    ['Fan parry (fan up as a hit lands)', 'timed block'],
-    ['Light attack', 'F'],
-    ['Heavy attack', 'G'],
-    ['Low attack', 'S + F'],
-    ['Throw (light + heavy together)', 'F + G'],
-    ['Dash attack (attack while dashing)', 'F / G in dash'],
-    ['Special (25 FOLD)', 'H'],
-    ['Air special (25 FOLD)', 'H in air'],
-    ['Unique (25 FOLD)', 'S + H'],
-    ['FOLD super (full FOLD meter)', 'J'],
-    ['Dash', 'A A / D D'],
-  ],
-  p2: [
-    ['Move', '← / →'],
-    ['Jump', '↑'],
-    ['Block — fan (hold away)', 'hold away from foe'],
-    ['Fan parry (fan up as a hit lands)', 'timed block'],
-    ['Light attack', ','],
-    ['Heavy attack', '.'],
-    ['Low attack', '↓ + ,'],
-    ['Throw (light + heavy together)', ', + .'],
-    ['Dash attack (attack while dashing)', ', / . in dash'],
-    ['Special (25 FOLD)', '/'],
-    ['Air special (25 FOLD)', '/ in air'],
-    ['Unique (25 FOLD)', '↓ + /'],
-    ['FOLD super (full FOLD meter)', 'Right Shift'],
-    ['Dash', '← ← / → →'],
-  ],
-};
+export const LADDER=[
+{foe:'pon',level:1},{foe:'cho',level:1},{foe:'inari',level:2},{foe:'kamakiri',level:2},
+{foe:'kame',level:2},{foe:'kani',level:3},{foe:'kabuto',level:3},{foe:'hane',level:3},{foe:'tsuno',level:3}];
+export const BADGES=[
+{id:'folder',name:'MASTER FOLDER',desc:'Land 2+ MASTER FOLD supers',goal:2,stat:'folds'},
+{id:'fan',name:'IRON FAN',desc:'Block 10+ hits',goal:10,stat:'blocks'},
+{id:'smith',name:'COMBO SMITH',desc:'Land a 5+ hit combo',goal:5,stat:'maxCombo'},
+{id:'untouchable',name:'UNTOUCHABLE',desc:'Win a round at 80%+ HP',goal:80,stat:'hpPct'}];
+export function badgeFor(st,log,side){
+let best=null;
+for(const b of BADGES){
+const v=b.stat==='hpPct'?Math.max(0,...log.filter((r)=>r.winnerSide===side).map((r)=>r.hpPct||0)):(st[b.stat]||0);
+if(v>=b.goal)return{...b,earned:true,value:v};
+const prog=v/b.goal;
+if(!best||prog>best.prog)best={...b,earned:false,value:v,prog};
+}
+return best;
+}
+export const STAGES=[
+{id:'night',name:'NIGHT DESK'},{id:'window',name:'RAIN WINDOW'},{id:'drafting',name:'DRAFTING TABLE'},
+{id:'shelf',name:'BOOKSHELF'},{id:'kitchen',name:'KITCHEN COUNTER'},{id:'class',name:'CLASSROOM'},
+{id:'piano',name:'PIANO LID'}];
