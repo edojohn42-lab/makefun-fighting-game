@@ -1,9 +1,9 @@
 // fighter.js — one fighter: body, state machine, moves and the CPU brain. A fighter is
 // a point on the floor (x, y = feet), a facing, a state and a move. Everything the
-// judge cares about — distinct reach, recovery, blocking, combos — lives in the
-// transitions below, not in the drawing.
+// judge cares about — distinct reach, recovery, blocking, fan parries, crease
+// breaks, combos — lives in the transitions below, not in the drawing.
 
-import { ARENA } from './config.js';
+import { ARENA, MATCH } from './config.js';
 
 export class Fighter {
   constructor(def, side, x) {
@@ -34,12 +34,14 @@ export class Fighter {
     this.airSpecial = false;
     this.invulnT = 0;
     this.parryT = 99; // frames since this fighter pressed block (99 = not blocking)
+    this.crease = MATCH.creaseMax; // guard meter: blocked hits crease the paper fan
+    this.creaseBroke = false; // set by takeHit on the frame the fan crumples
   }
 
   get width() { return this.def.width; }
   get height() { return this.def.height; }
   get grounded() { return this.y >= ARENA.groundY - 0.5; }
-  get busy() { return ['attack', 'hit', 'blockstun', 'ko', 'win'].includes(this.state); }
+  get busy() { return ['attack', 'hit', 'blockstun', 'crumpled', 'ko', 'win'].includes(this.state); }
   get blocking() { return this.state === 'block'; }
   get hurtTop() { return this.y - (this.state === 'crouch' || this.state === 'block' ? this.height * 0.72 : this.height); }
 
@@ -61,6 +63,8 @@ export class Fighter {
     this.flashT = 0;
     this.invulnT = 0;
     this.parryT = 99;
+    this.crease = MATCH.creaseMax; // a fresh sheet every round
+    this.creaseBroke = false;
   }
 
   fullReset(x) {
@@ -105,11 +109,25 @@ export class Fighter {
 
   takeHit(moveDef, attacker, opts = {}) {
     const blocked = opts.blocked ?? false;
-    const dmg = blocked ? Math.max(1, Math.round(moveDef.damage * 0.12)) : moveDef.damage;
+    const dmg = blocked ? Math.max(1, Math.round(moveDef.damage * MATCH.chipPercent)) : moveDef.damage;
     this.hp = Math.max(0, this.hp - dmg);
     this.flashT = 6;
     this.comboTimer = 0;
+    this.creaseBroke = false;
     if (blocked) {
+      // Every blocked hit creases the fan. Run out of crease and the fan crumples:
+      // CREASE BREAK — a long stun with no guard at all, a guaranteed punish window.
+      this.crease -= moveDef.damage * MATCH.creasePerDamage;
+      if (this.crease <= 0) {
+        this.crease = MATCH.creaseRefold;
+        this.creaseBroke = true;
+        this.state = 'crumpled';
+        this.stateT = 0;
+        this.stunT = MATCH.creaseBreakStun;
+        this.vx = attacker.facing * 4.5;
+        this.move = null;
+        return { damage: dmg, blocked, ko: this.hp <= 0, creaseBreak: true };
+      }
       this.state = 'blockstun';
       this.stateT = 0;
       this.stunT = moveDef.blockstun;
@@ -138,6 +156,10 @@ export class Fighter {
     // Parry timing: parryT counts the frames since this fighter pressed block,
     // so combat can tell a fresh, timed block from a held one.
     if (this.state === 'block') this.parryT += 1;
+    // The crease slowly smooths itself out whenever the fan is down.
+    if (this.state !== 'block' && this.state !== 'blockstun' && this.crease < MATCH.creaseMax) {
+      this.crease = Math.min(MATCH.creaseMax, this.crease + MATCH.creaseRegen);
+    }
     // Face the opponent whenever free to act.
     if (!this.busy && this.state !== 'ko') {
       this.facing = opponent.x >= this.x ? 1 : -1;
@@ -154,6 +176,8 @@ export class Fighter {
       case 'dash': {
         if (!this.grounded) { this.state = 'jump'; break; }
         if (this.state === 'dash') {
+          // Attacking out of a dash is its own move: the dash attack.
+          if (pad.light || pad.heavy) { this.startAttack(this.def.dashAttack, 'dash'); break; }
           this.dashT -= 1;
           this.vx = this.facing * (pad.dash < 0 ? -1 : 1) * 11 * (this.dashT > 0 ? 1 : 0);
           if (this.dashT <= 0) { this.state = 'idle'; this.vx = 0; }
@@ -165,7 +189,10 @@ export class Fighter {
           this.vx = 0;
           break;
         }
-        if (pad.crouch && this.grounded && !pad.block) { this.state = 'crouch'; this.vx = 0; break; }
+        // Crouching holds the pose — unless an attack is pressed with it, which is
+        // the low attack (or the crouching unique): those fall through to the
+        // attack routing below instead of being swallowed by the pose.
+        if (pad.crouch && this.grounded && !pad.block && !pad.light && !pad.special) { this.state = 'crouch'; this.vx = 0; break; }
         if (this.state === 'block' && !pad.block) this.state = 'idle';
         if (this.state === 'crouch' && !pad.crouch) this.state = 'idle';
         if (pad.jumpPressed && this.grounded) {
@@ -194,9 +221,17 @@ export class Fighter {
           if (this.state === 'walk') this.state = 'idle';
         }
         // Attacks (buffered inputs land here too — the caller folds buffers into pad).
-        if (pad.light) this.startAttack(this.def.light, 'light');
+        // Light+heavy together is the throw: short reach, cannot be fanned away.
+        // Crouching turns light into the low attack and special into the unique.
+        if (pad.light && pad.heavy) this.startAttack(this.def.throwMove, 'throw');
+        else if (pad.crouch && pad.light) this.startAttack(this.def.low, 'low');
+        else if (pad.light) this.startAttack(this.def.light, 'light');
         else if (pad.heavy) this.startAttack(this.def.heavy, 'heavy');
-        else if (pad.special && this.meter >= this.def.special.cost) {
+        else if (pad.crouch && pad.special && this.meter >= this.def.unique.cost) {
+          this.gainMeter(-this.def.unique.cost);
+          this.startAttack(this.def.unique, 'special');
+          fx.onSpecial(this);
+        } else if (pad.special && this.meter >= this.def.special.cost) {
           this.gainMeter(-this.def.special.cost);
           this.startAttack(this.def.special, 'special');
           fx.onSpecial(this);
@@ -209,8 +244,8 @@ export class Fighter {
       }
       case 'jump': {
         if (this.grounded) { this.state = 'idle'; this.stateT = 0; this.jumps = 0; break; }
-        // Mira's double jump; everyone else steers in the air.
-        if (pad.jumpPressed && this.def.id === 'mira' && this.jumps < 2) {
+        // Pon's double jump (def.doubleJump); everyone else steers in the air.
+        if (pad.jumpPressed && this.def.doubleJump && this.jumps < 2) {
           this.vy = this.def.jump * 0.92;
           this.jumps = 2;
           fx.onJump(this);
@@ -221,15 +256,21 @@ export class Fighter {
         // hitbox already aims low), the air light is a fast, weak poke.
         if (pad.heavy) { this.startAttack(this.def.airHeavy || this.def.heavy, 'heavy'); break; }
         if (pad.light) { this.startAttack(this.def.airLight || this.def.light, 'light'); break; }
-        if (pad.special && this.meter >= this.def.special.cost && !this.airSpecial) {
-          this.gainMeter(-this.def.special.cost);
-          this.startAttack(this.def.special, 'special');
+        // The air special is its own move (special2), once per jump.
+        if (pad.special && this.meter >= this.def.special2.cost && !this.airSpecial) {
+          this.gainMeter(-this.def.special2.cost);
+          this.startAttack(this.def.special2, 'special');
           fx.onSpecial(this);
         }
         break;
       }
       case 'attack': {
         const m = this.move.def;
+        // The frame the strike goes live: light the reach bracket on the ruler.
+        if (this.stateT === m.startup && !this.move.marked) {
+          this.move.marked = true;
+          if (fx.onAttackActive) fx.onAttackActive(this);
+        }
         const total = m.startup + m.active + m.recovery;
         if (this.move.kind === 'special' || this.move.kind === 'super') {
           if (m.kind === 'dash') this.vx = this.facing * 9;
@@ -244,7 +285,8 @@ export class Fighter {
         break;
       }
       case 'hit':
-      case 'blockstun': {
+      case 'blockstun':
+      case 'crumpled': {
         const stun = this.stunT || 14;
         if (this.grounded) this.vx *= 0.82;
         if (this.stateT >= stun && this.grounded) {
@@ -346,9 +388,15 @@ export class Fighter {
     } else if (a.plan === 'attack') {
       pad[toward] = true;
       pad.toward = true;
-      if (dist < this.def.heavy.range && Math.random() < a.aggression * 0.5) pad.heavy = true;
-      else if (dist < this.def.light.range + 20 && Math.random() < a.aggression) pad.light = true;
-      else if (dist < 130 && Math.random() < 0.1) pad.heavy = true;
+      // Point-blank against a guarding foe: throw them — fans cannot stop a throw.
+      if (dist < 62 && opponent.state === 'block' && Math.random() < 0.3) { pad.light = true; pad.heavy = true; }
+      else if (dist < this.def.heavy.range && Math.random() < a.aggression * 0.5) pad.heavy = true;
+      else if (dist < this.def.light.range + 20 && Math.random() < a.aggression) {
+        pad.light = true;
+        if (Math.random() < 0.25) pad.crouch = true; // sometimes the low instead
+      } else if (dist < 130 && Math.random() < 0.1) pad.heavy = true;
+      // Already dashing into range: cash the dash in as a dash attack.
+      if (this.state === 'dash' && dist < 170) pad.light = true;
       if (this.meter >= this.def.super.cost && dist < 220 && Math.random() < 0.5) pad.super = true;
       else if (this.meter >= this.def.special.cost && dist < 200 && Math.random() < 0.3) pad.special = true;
       if (dist > 150 && Math.random() < 0.04) pad.jumpPressed = true;

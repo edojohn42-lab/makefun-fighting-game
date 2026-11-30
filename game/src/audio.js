@@ -1,4 +1,4 @@
-// audio.js — every sound in Ember Clash is synthesized with WebAudio: no audio files,
+// audio.js — every sound in Paper Clash is synthesized with WebAudio: no audio files,
 // no network, just oscillators, noise buffers and envelopes. A tiny step sequencer
 // plays a tense bass-and-hat groove behind the fight.
 
@@ -99,6 +99,13 @@ export class SoundBank {
     this.tone({ freq: 1240, dur: 0.1, vol: 0.3, type: 'triangle' });
     this.tone({ freq: 1860, dur: 0.16, vol: 0.28, type: 'triangle', when: 0.05 });
     this.noise({ dur: 0.14, vol: 0.2, freq: 5200 });
+  }
+  creaseBreak() {
+    // Paper giving up: three descending crumple bursts over a low tear.
+    this.noise({ dur: 0.16, vol: 0.4, freq: 2600, q: 1.5 });
+    this.noise({ dur: 0.14, vol: 0.34, freq: 1700, q: 1.5, when: 0.07 });
+    this.noise({ dur: 0.2, vol: 0.3, freq: 900, q: 1.2, when: 0.14 });
+    this.tone({ freq: 220, freqEnd: 55, dur: 0.3, vol: 0.3, type: 'triangle', when: 0.02 });
   }
   jump() { this.tone({ freq: 300, freqEnd: 620, dur: 0.12, vol: 0.12, type: 'sine' }); }
   dash() { this.noise({ dur: 0.1, vol: 0.14, freq: 1800, q: 3 }); }
