@@ -23,7 +23,7 @@ life:22,max:26,size:6+Math.random()*3.5,color:'#ffffff',
 }
 }
 function stageFight(game,helpers){
-baseFight(game,helpers,5,7,520,650);
+baseFight(game,helpers,5,7,450,730);
 const{p1,p2,fx}=game;
 game.stage='piano';
 game.round=2;
@@ -45,12 +45,15 @@ p2.move={def:p2.def.heavy,kind:'heavy',hitsLanded:0,lastHitFrame:0};
 p2.state='attack';
 p2.stateT=p2.def.heavy.startup+1;
 p2.flashT=0;
-const hx=p1.x+p1.width/2+8;
+// contact point sits in the open gap between the two bodies, where Kani's
+// extended claw lands (p2.x-121) just past the fan's front blade (p1.x+102):
+// the hero burst explodes there instead of on top of the blocker
+const hx=p1.x+150;
 const hy=p1.y-p1.height*0.62;
 fx.burst(hx,hy,'#ffffff',true);
 fx.ring(hx,hy,'#ffffff');
 whiteSparks(fx,hx,hy,7);
-fx.floater(p2.x+150,p1.y-p1.height-44,'CRISP BLOCK!','#ffffff',true);
+fx.floater(p2.x+95,p1.y-p1.height-44,'CRISP BLOCK!','#ffffff',true);
 fx.floater(p1.x,p1.y-p1.height-44,'PARRY!','#ffd94a',true);
 fx.floater(p2.x,p2.y-p2.height-18,'6','#ffd94a',true);
 fx.caption(p1.x+120,p1.y-p1.height-70,p2.def.heavy,p2.def.accent,p2.def.heavy.damage);
