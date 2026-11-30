@@ -159,7 +159,7 @@ pr.owner.combo+=1;
 pr.owner.comboTimer=70;
 if(pr.owner.def.rule==='dart')pr.owner.gainMeter(6);
 }
-if(this.onHit&&!parry)this.onHit({attacker:pr.owner,defender:f,...res,blocked,move:pr,projectile:true});
+if(this.onHit&&!parry)this.onHit({attacker:pr.owner,defender:f,...res,blocked,move:pr,projectile:true,punish});
 const hx=f.x-f.facing*(f.width/2);
 const hy=f.y-f.height*0.62;
 if(res.creaseBreak){
@@ -253,7 +253,7 @@ attacker.move.lastHitFrame=attacker.stateT;
 attacker.hasHit=true;
 attacker.gainMeter(parry?0:(blocked?MATCH.meterOnBlock:MATCH.meterOnHit));
 if(!blocked&&!parry&&m.shot&&attacker.def.rule==='dart')attacker.gainMeter(6);
-if(fx.onHit&&!parry)fx.onHit({attacker,defender,...res,blocked,move:m});
+if(fx.onHit&&!parry)fx.onHit({attacker,defender,...res,blocked,move:m,punish});
 if(!blocked){
 attacker.combo+=1;
 attacker.comboTimer=70;

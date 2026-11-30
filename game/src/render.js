@@ -12,7 +12,7 @@ const CREAM = '#fff6da';
 const FONT = (s) => `bold ${s}px Arial, sans-serif`;
 const FONTX = (s) => `900 ${s}px 'Arial Black', Arial, sans-serif`;
 
-// hex colour helpers ------------------------------------------------------------
+// hex colour helpers
 function hx(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
 function mix(a, b, t) {
   const A = hx(a), B = hx(b);
@@ -22,7 +22,7 @@ function alpha(c, a) { const A = hx(c); return `rgba(${A[0]},${A[1]},${A[2]},${a
 // deterministic scatter for dust, rain and book spines
 function rnd(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
-// canvas micro-helpers (bound to the active context) ----------------------------
+// canvas micro-helpers (bound to the active context)
 let X = null; // ctx
 function poly(pts, fill) {
   X.beginPath();
@@ -101,13 +101,39 @@ function button(r, title, sub, hot) {
 }
 function inR(r, x, y) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
 
-// layout rectangles shared with main.js hit-tests -------------------------------
+// frame-data derivations from the engine's own move definitions: advantage
+// = defender stun - attacker busy time ((active-1)+recovery). Throws: none.
+export function advOnBlock(m) { return m.kind === 'throw' ? null : m.blockstun - ((m.active - 1) + m.recovery); }
+export function advOnHit(m) { return m.kind === 'throw' ? null : m.hitstun - ((m.active - 1) + m.recovery); }
+export function fmtAdv(n) { return n > 0 ? `+${n}` : n < 0 ? `${n}` : '±0'; }
+export function bestReach(def) {
+  let r = 0;
+  for (const s of MOVE_SLOTS) r = Math.max(r, def[s.key].reachCm);
+  return r;
+}
+// how many of bDef's blockable moves aDef can punish on block: the defender
+// is free -adv frames before the attacker, and aDef's fastest grounded
+// normal starts up inside that window.
+export function punishableCount(aDef, bDef) {
+  const fastest = Math.min(...['light', 'heavy', 'low', 'dashAttack'].map((k) => aDef[k].startup));
+  let n = 0, total = 0;
+  for (const s of MOVE_SLOTS) {
+    const m = bDef[s.key];
+    if (m.kind === 'throw') continue;
+    total += 1;
+    if (advOnBlock(m) <= -fastest) n += 1;
+  }
+  return { n, total, fastest };
+}
+
+// layout rectangles shared with main.js hit-tests
 export const UI = {
   titleBtns: [
-    { id: 'fight', x: 455, y: 417, w: 370, h: 48 },
-    { id: 'ladder', x: 455, y: 471, w: 370, h: 48 },
-    { id: 'trials', x: 455, y: 525, w: 370, h: 48 },
-    { id: 'how', x: 455, y: 579, w: 370, h: 48 },
+    { id: 'fight', x: 455, y: 398, w: 370, h: 42 },
+    { id: 'ladder', x: 455, y: 446, w: 370, h: 42 },
+    { id: 'trials', x: 455, y: 494, w: 370, h: 42 },
+    { id: 'how', x: 455, y: 542, w: 370, h: 42 },
+    { id: 'training', x: 455, y: 590, w: 370, h: 42 },
   ],
   fightBtn: { x: 380, y: 628, w: 225, h: 56 },
   selLadderBtn: { x: 650, y: 628, w: 290, h: 56 },
@@ -131,7 +157,7 @@ export const UI = {
   howBack: { x: 455, y: 636, w: 370, h: 46 },
 };
 
-// paper patterns: drawn clipped inside the body silhouette ----------------------
+// paper patterns: drawn clipped inside the body silhouette
 function drawPattern(kind, w, h, dark) {
   X.save();
   X.globalAlpha = 0.16;
@@ -438,7 +464,7 @@ export function drawFigureAt(def, pattern, x, y, heightPx, facing = 1, pose = {}
 }
 export function drawBallAt(def, x, y, s) { paperBall(def, x, y, s); }
 
-// effects drawing ---------------------------------------------------------------
+// effects drawing
 function drawProjectile(pr) {
   X.save();
   X.translate(pr.x, pr.y);
@@ -545,7 +571,7 @@ function drawParticles(fx) {
   }
 }
 
-// stage painting ------------------------------------------------------------------
+// stage painting
 const STAGE_STYLE = {
   night: { wall: ['#c8ad76', '#a5854f'], desk: ['#a87e4f', '#77562f'], tint: 'rgba(255,186,92,0.06)' },
   window: { wall: ['#bcc7ba', '#94a58e'], desk: ['#a87e4f', '#77562f'], tint: 'rgba(190,220,255,0.05)' },
@@ -726,7 +752,7 @@ function drawStage(id, t) {
   rect(-200, -140, 1680, 1170, st.tint);
 }
 
-// fight view ----------------------------------------------------------------------
+// fight view
 function camMap(cam, wx, wy) {
   return [(wx - cam.cx) * cam.scale + 640, (wy - ARENA.groundY) * cam.scale + 532];
 }
@@ -854,10 +880,91 @@ function drawFloaters(fx, cam) {
     X.translate(sx, sy);
     X.scale(sc, sc);
     X.globalAlpha = Math.min(1, fl.life / 12);
-    bigTxt(fl.text, 0, 0, fl.big ? 58 : 30, fl.color);
+    if (fl.chip) { // staged info pill: dark plate, coloured edge, chunky label
+      X.font = FONTX(15);
+      const w = X.measureText(fl.text).width + 28;
+      rrect(-w / 2, -16, w, 32, 7, fl.bg || 'rgba(10,13,20,0.94)', fl.color, 2);
+      txt(fl.text, 0, 1, 15, '#ffffff', 'center', FONTX);
+    } else {
+      bigTxt(fl.text, 0, 0, fl.big ? 58 : 30, fl.color);
+    }
     X.restore();
   }
   X.globalAlpha = 1;
+}
+// the three analyst strips under a staged combo shot: the read, the combo's
+// per-hit damage, the frame maths — all values staged from real move data
+function drawComboStrips(ci) {
+  const titles = [ci.readTitle, ci.comboTitle, ci.frameTitle];
+  const lines = [ci.readLines, ci.comboLines, ci.frameLines];
+  const cols = ['#ff7a4d', GOLD, '#7db1ff'];
+  for (let i = 0; i < 3; i += 1) {
+    const x = 10 + i * 422;
+    rrect(x, 628, 414, 80, 9, 'rgba(10,13,20,0.95)', 'rgba(255,246,218,0.35)', 1.5);
+    rect(x, 628, 414, 5, cols[i]);
+    txt(titles[i], x + 16, 652, 13.5, cols[i], 'left', FONTX);
+    lines[i].forEach((l, j) => txt(l, x + 16, 674 + j * 20, 12.5, '#ffffff', 'left'));
+  }
+}
+// training room overlay: hit/hurt boxes, the frame bar, the press log and a
+// live frame-data readout for the player's current (or last) move
+function drawTraining(g) {
+  const cam = g.cam || { cx: 640, scale: 1 };
+  const box = (b, col, lw) => {
+    if (!b) return;
+    const [x0, y0] = camMap(cam, b.x, b.y);
+    const [x1, y1] = camMap(cam, b.x + b.w, b.y + b.h);
+    X.strokeStyle = col; X.lineWidth = lw;
+    X.strokeRect(x0, y0, x1 - x0, y1 - y0);
+  };
+  for (const f of [g.p1, g.p2]) {
+    box(f.hurtBox(), 'rgba(87,227,137,0.9)', 2);
+    const ab = f.attackBox();
+    if (ab) box(ab, f.move && f.move.def.kind === 'throw' ? 'rgba(196,132,255,0.95)' : 'rgba(255,64,40,0.95)', 2.4);
+  }
+  const mv = g.trainMove || g.p1.def.light;
+  const adv = advOnBlock(mv);
+  // frame-data readout, top centre
+  rrect(344, 142, 592, 62, 9, 'rgba(9,12,20,0.92)', 'rgba(255,217,74,0.4)', 1.4);
+  txt(`FRAME DATA: ${mv.name.toUpperCase()} · REACH ${mv.reachCm} CM`, 640, 160, 14.5, GOLD, 'center', FONTX);
+  txt(`STARTUP ${mv.startup} · ACTIVE ${mv.active} · RECOVERY ${mv.recovery}`, 640, 180, 13.5, '#ffffff');
+  txt(mv.kind === 'throw' ? 'UNBLOCKABLE — A THROW BEATS THE FAN' : `${fmtAdv(adv)} ON BLOCK${adv <= -5 ? ' · PUNISHABLE' : ''}`, 640, 196, 11.5, mv.kind === 'throw' ? GOLD : adv <= -5 ? '#ff8a7a' : '#8ff0b3');
+  // frame bar, top right: green startup, red active, blue recovery
+  const total = mv.startup + mv.active + mv.recovery;
+  rrect(948, 142, 324, 62, 9, 'rgba(9,12,20,0.92)', 'rgba(255,246,218,0.3)', 1.4);
+  txt(`FRAME BAR — ${mv.name.toUpperCase()}`, 962, 158, 11.5, '#ffffff', 'left', FONTX);
+  const bx = 962, bw = 296, seg = [[mv.startup, '#57e389'], [mv.active, '#ff5a3c'], [mv.recovery, '#5a8fff']];
+  let cxp = bx;
+  for (const [n, col] of seg) { const w = (bw * n) / total; rect(cxp, 168, Math.max(1.5, w - 1), 15, col); cxp += w; }
+  if (g.p1.state === 'attack' && g.p1.move && g.p1.move.def === mv) {
+    const mx = bx + (bw * Math.min(total, g.p1.stateT)) / total;
+    line(mx, 164, mx, 187, '#ffffff', 2.4);
+  }
+  txt('START-UP', bx, 195, 9, 'rgba(255,255,255,0.65)', 'left');
+  txt('ACTIVE', bx + (bw * mv.startup) / total, 195, 9, 'rgba(255,255,255,0.65)', 'left');
+  txt('RECOVERY', bx + bw, 195, 9, 'rgba(255,255,255,0.65)', 'right');
+  // last presses, left column
+  rrect(8, 142, 196, 300, 9, 'rgba(9,12,20,0.92)', 'rgba(255,246,218,0.3)', 1.4);
+  txt('LAST 8 PRESSES', 22, 162, 12.5, GOLD, 'left', FONTX);
+  for (let i = 0; i < 8; i += 1) {
+    const e = g.pressLog[g.pressLog.length - 1 - i];
+    const y = 190 + i * 30;
+    if (e) {
+      txt(e.label, 22, y, 14, '#ffffff', 'left', FONTX);
+      txt(`${g.frame - e.frame}F`, 190, y, 12, 'rgba(255,255,255,0.6)', 'right');
+    } else {
+      txt('—', 22, y, 14, 'rgba(255,255,255,0.3)', 'left');
+    }
+  }
+  txt('ESC — LEAVE TRAINING', 22, 428, 10.5, 'rgba(255,255,255,0.55)', 'left');
+  // box legend along the bottom
+  const leg = [['rgba(87,227,137,0.9)', 'HURT BOX'], ['rgba(255,64,40,0.95)', 'HIT BOX'], ['rgba(196,132,255,0.95)', 'THROW REACH']];
+  let lx = 470;
+  for (const [col, label] of leg) {
+    rect(lx, 700, 13, 13, col);
+    txt(label, lx + 20, 707, 11, 'rgba(255,255,255,0.85)', 'left');
+    lx += 20 + X.measureText(label).width + 34;
+  }
 }
 function drawTrialPanel(g) {
   const tr = g.trial;
@@ -917,16 +1024,16 @@ function drawFight(g) {
     }
     drawRuler(532, 1);
     if (g.fx.captions.length) drawCaption(g.fx.captions[0], 532);
-    txt('PAPER CLASH', 640, 658, 26, 'rgba(0,0,0,0.16)', 'center', FONTX);
+    if (!g.comboInfo) txt('PAPER CLASH', 640, 658, 26, 'rgba(0,0,0,0.16)', 'center', FONTX);
     drawFloaters(g.fx, cam);
     hudPlate(g, g.p1, 1);
     hudPlate(g, g.p2, 2);
     // timer + round label
     rrect(586, 24, 108, 76, 10, CREAM, '#241a0e', 3.5);
     circ(640, 26, 4.5, '#e84a5f');
-    txt(`${Math.max(0, Math.ceil(g.timerFrames / 60))}`, 640, 64, 40, INK, 'center', FONTX);
+    txt(g.training ? '∞' : `${Math.max(0, Math.ceil(g.timerFrames / 60))}`, 640, 64, 40, INK, 'center', FONTX);
     rrect(562, 110, 156, 24, 6, CREAM, '#241a0e', 2);
-    txt(`ROUND ${g.round} OF 3`, 640, 122, 13, INK, 'center', FONTX);
+    txt(g.training ? 'TRAINING' : `ROUND ${g.round} OF 3`, 640, 122, 13, INK, 'center', FONTX);
     if (g.ladder && g.ladder.active) {
       const s = `★ TITLE LADDER — RUNG ${g.ladder.rung} OF 9`;
       X.font = FONT(14);
@@ -940,8 +1047,12 @@ function drawFight(g) {
         txt('COMBO', side === 1 ? 38 : 1242, 230, 14, '#ffffff', side === 1 ? 'left' : 'right');
       }
     }
-    foldMeter(g, g.p1, 1, t);
-    foldMeter(g, g.p2, 2, t);
+    if (!g.comboInfo) {
+      foldMeter(g, g.p1, 1, t);
+      foldMeter(g, g.p2, 2, t);
+    }
+    if (g.comboInfo) drawComboStrips(g.comboInfo);
+    if (g.training) drawTraining(g);
     // phase banners
     if (g.phase === 'intro') {
       if (g.trial) {
@@ -971,7 +1082,7 @@ function drawFight(g) {
   }
 }
 
-// menu screens ----------------------------------------------------------------------
+// menu screens
 function menuBg(g, dim) {
   drawStage(g.stage, g.frame || 0);
   rect(0, 0, 1280, 720, `rgba(24,15,5,${dim})`);
@@ -980,21 +1091,22 @@ function menuBg(g, dim) {
 }
 function drawTitle(g) {
   menuBg(g, 0.22);
-  bigTxt('PAPER', 640, 168, 118, '#ffffff');
-  bigTxt('CLASH', 640, 284, 118, GOLD);
-  txt('O R I G A M I   D E S K   F I G H T E R S', 640, 376, 24, '#ffffff', 'center', FONTX);
-  txt('Twelve folded fighters, 132 moves. Every reach measured in centimetres, on the ruler they stand on.', 640, 404, 16, 'rgba(255,255,255,0.85)');
+  bigTxt('PAPER', 640, 148, 112, '#ffffff');
+  bigTxt('CLASH', 640, 258, 112, GOLD);
+  txt('O R I G A M I   D E S K   F I G H T E R S', 640, 340, 23, '#ffffff', 'center', FONTX);
+  txt('Twelve folded fighters, 132 moves. Every reach measured in centimetres, on the ruler they stand on.', 640, 368, 15, 'rgba(255,255,255,0.85)');
   const subs = {
     fight: 'local versus · keyboard',
     ladder: '9 CPU rungs to the paper crown',
     trials: `cleared ${g.trialsCleared.size} / 72 · 6 per fighter`,
     how: 'controls for both players',
+    training: 'standing dummy · hit boxes · frame bar',
   };
-  const names = { fight: 'FIGHT', ladder: 'TITLE LADDER', trials: 'COMBO TRIALS', how: 'HOW TO PLAY' };
+  const names = { fight: 'FIGHT', ladder: 'TITLE LADDER', trials: 'COMBO TRIALS', how: 'HOW TO PLAY', training: 'TRAINING ROOM' };
   for (const b of UI.titleBtns) button(b, names[b.id], subs[b.id], g.hover === `title:${b.id}`);
-  txt('P1: A/D move · W jump · F/G attacks · H special · J FOLD super', 640, 652, 14, 'rgba(255,255,255,0.8)');
-  txt('P2: Arrows move · , / . attacks · / special · Shift FOLD super', 640, 676, 14, 'rgba(255,255,255,0.8)');
-  txt('M mute · Esc pause · click or press Enter to start', 640, 700, 12, 'rgba(255,255,255,0.5)');
+  txt('P1: A/D move · W jump · F/G attacks · H special · J FOLD super', 640, 656, 13, 'rgba(255,255,255,0.8)');
+  txt('P2: Arrows move · , / . attacks · / special · Shift FOLD super', 640, 678, 13, 'rgba(255,255,255,0.8)');
+  txt('M mute · Esc pause · click or press Enter to start', 640, 700, 11.5, 'rgba(255,255,255,0.5)');
 }
 function drawHow(g) {
   menuBg(g, 0.45);
@@ -1080,7 +1192,7 @@ function onBlockChip(m, x, y) {
     txt('THROW', x + 46, y + 11, 12, '#7a5b12');
     return;
   }
-  const adv = m.blockstun - (m.active - 1 + m.recovery);
+  const adv = advOnBlock(m);
   const safe = adv >= -4;
   rrect(x, y, 92, 20, 5, safe ? 'rgba(87,180,100,0.4)' : '#d9502e');
   txt(safe ? `SAFE ${adv > 0 ? '+' + adv : adv}` : `PUNISH ${adv}`, x + 46, y + 11, 12, safe ? '#175c28' : '#ffffff');
@@ -1097,21 +1209,35 @@ function drawSelect(g) {
   rrect(408, 70, 464, 470, 14, '#fdf3d8', '#3a2a16', 2.5);
   txt(`${def.name} — MOVE LIST`, 640, 102, 27, INK, 'center', FONTX);
   txt(`${def.title} · ${def.arch} · ${def.gsm} GSM · PLAYER ${focus} KEYS`, 640, 128, 13, 'rgba(74,54,22,0.8)');
-  txt('INPUT', 428, 156, 11, 'rgba(74,54,22,0.6)', 'left');
-  txt('MOVE', 512, 156, 11, 'rgba(74,54,22,0.6)', 'left');
-  txt('REACH', 672, 156, 11, 'rgba(74,54,22,0.6)', 'left');
-  txt('ON BLOCK', 862, 156, 11, 'rgba(74,54,22,0.6)', 'right');
+  txt('INPUT', 424, 154, 10.5, 'rgba(74,54,22,0.6)', 'left');
+  txt('MOVE', 470, 154, 10.5, 'rgba(74,54,22,0.6)', 'left');
+  txt('STARTUP', 594, 154, 9.5, 'rgba(74,54,22,0.6)');
+  txt('ACTIVE', 640, 154, 9.5, 'rgba(74,54,22,0.6)');
+  txt('RECOVERY', 692, 154, 9.5, 'rgba(74,54,22,0.6)');
+  txt('REACH CM', 748, 154, 9.5, 'rgba(74,54,22,0.6)');
+  txt('ON BLOCK', 808, 154, 9.5, 'rgba(74,54,22,0.6)');
   MOVE_SLOTS.forEach((s, i) => {
     const m = def[s.key];
-    const ry = 168 + i * 27;
-    txt(focus === 1 ? s.p1 : s.p2, 428, ry + 12, 14, '#9a6a12', 'left');
-    txt(m.name, 512, ry + 12, 14.5, s.key === 'super' ? '#c23b2a' : INK, 'left');
-    rrect(672, ry + 7, 48, 10, 3, 'rgba(74,54,22,0.18)');
-    rect(672, ry + 7, (48 * m.reachCm) / 52, 10, '#4a9e57');
-    txt(`${m.reachCm} CM`, 726, ry + 12, 12, 'rgba(40,28,12,0.85)', 'left');
-    onBlockChip(m, 770, ry + 2);
+    const ry = 164 + i * 27;
+    if (i % 2 === 0) rect(420, ry + 1, 440, 25, 'rgba(74,54,22,0.06)');
+    txt(focus === 1 ? s.p1 : s.p2, 424, ry + 12, 11.5, '#9a6a12', 'left');
+    X.font = FONT(12.5);
+    const nw = X.measureText(m.name).width;
+    txt(m.name, 470, ry + 12, nw > 110 ? Math.max(9, (12.5 * 110) / nw) : 12.5, s.key === 'super' ? '#c23b2a' : INK, 'left');
+    txt(`${m.startup}`, 594, ry + 12, 12.5, INK);
+    txt(`${m.active}`, 640, ry + 12, 12.5, INK);
+    txt(`${m.recovery}`, 692, ry + 12, 12.5, INK);
+    txt(`${m.reachCm}`, 748, ry + 12, 12.5, INK);
+    onBlockChip(m, 762, ry + 2);
   });
-  wrap(`RULE: ${def.ruleName} — ${def.ruleText}`, 640, 486, 12.5, '#8a5a10', 436, 16);
+  const other = FIGHTERS[focus === 1 ? g.sel.p2 : g.sel.p1];
+  const ra = bestReach(def), rb = bestReach(other);
+  const mu1 = ra > rb ? `MATCH-UP: ${def.name} OUT-REACHES ${other.name} BY ${ra - rb} CM`
+    : rb > ra ? `MATCH-UP: ${other.name} OUT-REACHES ${def.name} BY ${rb - ra} CM`
+      : `MATCH-UP: EVEN REACH — ${ra} CM APIECE`;
+  const pc = punishableCount(def, other);
+  txt(mu1, 640, 476, 13, '#c23b2a', 'center', FONTX);
+  txt(`${pc.n} OF ${other.name}'S ${pc.total} BLOCKABLE MOVES ARE PUNISHABLE ON BLOCK`, 640, 497, 12.5, '#c23b2a', 'center', FONTX);
   txt(focus === 1 ? 'W / S — PATTERN · A / D — FIGHTER' : '↑ / ↓ — PATTERN · ← / → — FIGHTER', 640, 524, 12, 'rgba(74,54,22,0.65)');
   STAGES.forEach((st, i) => {
     const c = UI.stageChip(i);
@@ -1225,15 +1351,15 @@ function drawResults(g) {
     wrap(badge.name, 100, 268, 14, '#ffffff', 140, 16);
   }
   // rounds panel: cream, centre, with a rotated stamp when a ladder rung was cleared
-  rrect(372, 148, 424, 218, 12, '#fdf3d8', '#3a2a16', 2);
-  txt('THE ROUNDS', 396, 178, 15, 'rgba(74,54,22,0.65)', 'left', FONTX);
+  rrect(372, 148, 424, 158, 12, '#fdf3d8', '#3a2a16', 2);
+  txt('THE ROUNDS', 396, 172, 15, 'rgba(74,54,22,0.65)', 'left', FONTX);
   g.roundLog.forEach((r, i) => {
-    const y = 216 + i * 48;
+    const y = 204 + i * 40;
     const wDef = r.winnerSide === 1 ? g.p1.def : g.p2.def;
-    txt(`ROUND ${i + 1}`, 396, y, 16, 'rgba(40,28,12,0.8)', 'left', FONTX);
-    txt(wDef.name, 520, y, 20, mix(wDef.color, wDef.dark, 0.3), 'left', FONTX);
-    if (r.ko) txt('KNOCK-OUT', 772, y, 16, '#d93625', 'right', FONTX);
-    else txt(`ON TIME — ${r.timeLeft} S LEFT`, 772, y, 16, '#2f6fb3', 'right', FONTX);
+    txt(`ROUND ${i + 1}`, 396, y, 15, 'rgba(40,28,12,0.8)', 'left', FONTX);
+    txt(wDef.name, 520, y, 19, mix(wDef.color, wDef.dark, 0.3), 'left', FONTX);
+    if (r.ko) txt('KNOCK-OUT', 772, y, 15, '#d93625', 'right', FONTX);
+    else txt(`ON TIME — ${r.timeLeft} S LEFT`, 772, y, 15, '#2f6fb3', 'right', FONTX);
   });
   if (g.ladder && g.ladder.active && g.ladder.beaten > 0) {
     X.save();
@@ -1242,51 +1368,62 @@ function drawResults(g) {
     txt(`RUNG ${g.ladder.beaten} CLEARED`, 0, 1, 15.5, '#d93625', 'center', FONTX);
     X.restore();
   }
-  const throws = st.p1.throws + st.p2.throws, folds = st.p1.folds + st.p2.folds, breaks = st.p1.breaks + st.p2.breaks;
-  const bandH = badge && !badge.earned ? 104 : 80;
-  rrect(372, 484, 424, bandH, 12, 'rgba(13,17,30,0.94)', 'rgba(255,217,74,0.35)', 1.5);
-  txt(`HIGHLIGHTS — ${throws} THROWS · ${folds} MASTER FOLDS`, 584, 510, 14.5, GOLD, 'center', FONTX);
-  txt(`${breaks} GUARD BREAKS`, 584, 536, 14.5, GOLD, 'center', FONTX);
-  if (badge && !badge.earned) txt(`BADGE IN REACH: ${badge.name} — ${badge.value}/${badge.goal}`, 584, 562, 13, 'rgba(255,255,255,0.65)');
-  const boxes = [
-    ['BEST COMBO', `${st.p1.maxCombo} HITS`, `${st.p2.maxCombo} HITS`],
-    ['DAMAGE DEALT', `${st.p1.damage}`, `${st.p2.damage}`],
-    ['BLOCKS', `${st.p1.blocks}`, `${st.p2.blocks}`],
+  // full-time stat table: engine-tracked rows, stronger side gilded
+  const folds = st.p1.folds + st.p2.folds;
+  rrect(372, 318, 424, 248, 12, '#fdf3d8', '#3a2a16', 2);
+  txt(g.p1.def.name, 396, 342, 15, mix(g.p1.def.color, g.p1.def.dark, 0.3), 'left', FONTX);
+  txt('FULL TIME', 584, 342, 11.5, 'rgba(74,54,22,0.6)', 'center', FONTX);
+  txt(g.p2.def.name, 772, 342, 15, mix(g.p2.def.color, g.p2.def.dark, 0.3), 'right', FONTX);
+  const statRows = [
+    ['DAMAGE', st.p1.damage, st.p2.damage],
+    ['HITS', st.p1.hits, st.p2.hits],
+    ['BEST COMBO', st.p1.maxCombo, st.p2.maxCombo],
+    ['PUNISHES', st.p1.punishes, st.p2.punishes],
+    ['BLOCKS', st.p1.blocks, st.p2.blocks],
+    ['THROWS', st.p1.throws, st.p2.throws],
+    ['GUARD BREAKS', st.p1.breaks, st.p2.breaks],
   ];
-  boxes.forEach((b, i) => {
-    const bx = 372 + i * 144;
-    const wVal = wSide === 1 ? b[1] : b[2];
-    rrect(bx, 378, 136, 94, 12, '#fdf3d8', '#3a2a16', 2);
-    txt(b[0], bx + 68, 394, 11.5, 'rgba(74,54,22,0.65)');
-    txt(wVal, bx + 68, 420, 24, mix(winner.def.color, winner.def.dark, 0.25), 'center', FONTX);
-    txt(`${g.p1.def.name} ${b[1]}`, bx + 68, 442, 11, mix(g.p1.def.color, g.p1.def.dark, 0.3), 'center', FONTX);
-    txt(`${g.p2.def.name} ${b[2]}`, bx + 68, 458, 11, mix(g.p2.def.color, g.p2.def.dark, 0.3), 'center', FONTX);
+  statRows.forEach((r, i) => {
+    const y = 372 + i * 26;
+    if (r[1] > r[2]) rrect(388, y - 11, 118, 22, 5, 'rgba(255,201,40,0.55)');
+    if (r[2] > r[1]) rrect(662, y - 11, 118, 22, 5, 'rgba(255,201,40,0.55)');
+    txt(`${r[1]}`, 396, y, 16, INK, 'left', FONTX);
+    txt(r[0], 584, y, 11.5, 'rgba(74,54,22,0.75)', 'center', FONTX);
+    txt(`${r[2]}`, 772, y, 16, INK, 'right', FONTX);
   });
+  txt(badge && !badge.earned ? `BADGE IN REACH: ${badge.name} — ${badge.value}/${badge.goal}` : `${folds} MASTER FOLDS LANDED THIS MATCH`, 584, 550, 11.5, '#8a5a10');
+  // head to head: session record between these two fighters
+  const rec = (g.h2h || {})[`${g.p1.def.id}:${g.p2.def.id}`];
+  const hA = rec ? rec.aWins : 0, hB = rec ? rec.bWins : 0;
+  const streakDef = rec && rec.streakId ? (rec.streakId === g.p1.def.id ? g.p1.def : g.p2.def) : winner.def;
+  rrect(812, 148, 436, 152, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
+  txt('HEAD TO HEAD', 836, 172, 15, GOLD, 'left', FONTX);
+  txt('PLAYER 1', 918, 196, 11.5, '#ff8a7a', 'center', FONTX);
+  txt('PLAYER 2', 1142, 196, 11.5, '#8fb6ff', 'center', FONTX);
+  txt(`${hA}`, 918, 234, 42, '#ffffff', 'center', FONTX);
+  txt(`${hB}`, 1142, 234, 42, '#ffffff', 'center', FONTX);
+  txt(rec && rec.streak > 1 ? `${streakDef.name}, ${rec.streak} IN A ROW` : `${winner.def.name} TOOK THE LATEST`, 1030, 268, 12.5, GOLD, 'center', FONTX);
+  const nextLine = g.ladder && g.ladder.active
+    ? (g.ladder.beaten >= 9 ? 'NEXT: THE PAPER CROWN' : `NEXT: RUNG ${g.ladder.rung} — ${FIGHTERS.find((f) => f.id === LADDER[g.ladder.rung - 1].foe).name}`)
+    : 'NEXT: REMATCH OR NEW FIGHTERS';
+  txt(nextLine, 1030, 288, 11.5, 'rgba(255,255,255,0.75)', 'center', FONTX);
   if (g.ladder && g.ladder.active) {
-    rrect(812, 148, 436, 416, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
-    txt('TITLE LADDER', 836, 178, 15, GOLD, 'left', FONTX);
-    for (let i = 0; i < 9; i += 1) ladderRow(g, i, 836, 208 + i * 30, 388, true);
-    if (g.ladder.beaten >= 9) {
-      txt('PAPER CHAMPION!', 836, 506, 19, GOLD, 'left', FONTX);
-      txt('Every rung folded. The crown is yours.', 836, 532, 13.5, 'rgba(255,255,255,0.75)', 'left');
-    } else {
-      const foe = FIGHTERS.find((f) => f.id === LADDER[g.ladder.rung - 1].foe);
-      txt(`NEXT RIVAL: ${foe.name}`, 836, 506, 19, GOLD, 'left', FONTX);
-      txt('Win the rung to fold it. Lose, and the ladder keeps your place.', 836, 532, 13.5, 'rgba(255,255,255,0.75)', 'left');
-    }
+    rrect(812, 312, 436, 254, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
+    txt('TITLE LADDER', 836, 336, 15, GOLD, 'left', FONTX);
+    for (let i = 0; i < 9; i += 1) ladderRow(g, i, 836, 362 + i * 23, 388, true);
   } else {
-    rrect(812, 148, 436, 416, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
-    txt(`${winner.def.name} — ${winner.def.title.toUpperCase()}`, 1030, 220, 20, '#ffffff', 'center', FONTX);
-    wrap(winner.def.blurb, 1030, 262, 14.5, 'rgba(255,255,255,0.78)', 380, 20);
-    txt(`RULE: ${winner.def.ruleName}`, 1030, 330, 15, GOLD, 'center', FONTX);
-    wrap(winner.def.ruleText, 1030, 356, 13.5, 'rgba(255,255,255,0.7)', 380, 18);
+    rrect(812, 312, 436, 254, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
+    txt(`${winner.def.name} — ${winner.def.title.toUpperCase()}`, 1030, 384, 20, '#ffffff', 'center', FONTX);
+    wrap(winner.def.blurb, 1030, 424, 14.5, 'rgba(255,255,255,0.78)', 380, 20);
+    txt(`RULE: ${winner.def.ruleName}`, 1030, 486, 15, GOLD, 'center', FONTX);
+    wrap(winner.def.ruleText, 1030, 512, 13.5, 'rgba(255,255,255,0.7)', 380, 18);
   }
   const subs = { rematch: g.ladder && g.ladder.active ? 'retry the rung' : 'same fighters again', fighters: 'back to select', menu: 'title screen' };
   const names = { rematch: 'REMATCH', fighters: 'NEW FIGHTERS', menu: 'MENU' };
   for (const b of UI.resBtns) button(b, names[b.id], subs[b.id], true);
 }
 
-// renderer entry point ---------------------------------------------------------------
+// renderer entry point
 export class Renderer {
   constructor(canvas) { this.ctx = canvas.getContext('2d'); }
   draw(g) {

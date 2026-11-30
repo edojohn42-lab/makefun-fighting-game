@@ -17,7 +17,7 @@ const IDLE = {
   super: false, jumpPressed: false, dash: 0,
 };
 function freshStats() {
-  const z = () => ({ maxCombo: 0, damage: 0, blocks: 0, throws: 0, folds: 0, breaks: 0 });
+  const z = () => ({ maxCombo: 0, damage: 0, hits: 0, punishes: 0, blocks: 0, throws: 0, folds: 0, breaks: 0 });
   return { p1: z(), p2: z() };
 }
 
@@ -43,6 +43,10 @@ class Game {
     this.trialState = null;
     this.trialsCleared = new Set();
     this.stats = freshStats();
+    this.h2h = {};
+    this.training = false;
+    this.pressLog = [];
+    this.trainMove = null;
     this.roundLog = [];
     this.matchWinner = null;
     this.round = 1;
@@ -87,6 +91,8 @@ class Game {
     if (ev.blocked) this.stats[dKey].blocks += 1;
     if (!ev.blocked && !ev.parry) {
       this.stats[aKey].damage += ev.damage || 0;
+      this.stats[aKey].hits += 1;
+      if (ev.punish) this.stats[aKey].punishes += 1;
       if (ev.creaseBreak) this.stats[aKey].breaks += 1;
       if (ev.move) {
         if (ev.projectile) {
@@ -208,6 +214,15 @@ class Game {
   }
   endMatch() {
     this.matchWinner = this.p1.roundsWon > this.p2.roundsWon ? this.p1 : this.p2;
+    // session head-to-head for this pairing, shown on the results screen
+    const a = this.p1.def.id, b = this.p2.def.id;
+    const key = `${a}:${b}`;
+    const rec = this.h2h[key] || { a, b, aWins: 0, bWins: 0, streakId: null, streak: 0 };
+    if (this.matchWinner === this.p1) rec.aWins += 1; else rec.bWins += 1;
+    const wid = this.matchWinner.def.id;
+    rec.streak = rec.streakId === wid ? rec.streak + 1 : 1;
+    rec.streakId = wid;
+    this.h2h[key] = rec;
     this.phase = 'matchEnd';
     this.phaseT = 0;
     this.sound.winJingle();
@@ -245,6 +260,64 @@ class Game {
     this.p1 = null;
     this.p2 = null;
     this.screen = 'title';
+  }
+  // training room
+  startTraining() {
+    this.training = true;
+    this.trial = null;
+    this.trialState = null;
+    this.ladder.active = false;
+    this.p1 = new Fighter(FIGHTERS[this.sel.p1], 1, 430);
+    this.p2 = new Fighter(FIGHTERS[this.sel.p2], 2, 850);
+    this.p1.pattern = this.pat.p1;
+    this.p2.pattern = this.pat.p2;
+    this.p1.fullReset(430);
+    this.p2.fullReset(850);
+    this.p1.state = 'idle';
+    this.p2.state = 'idle';
+    this.fx = this.newFx();
+    this.stats = freshStats();
+    this.pressLog = [];
+    this.trainMove = null;
+    this.phase = 'fight';
+    this.phaseT = 0;
+    this.paused = false;
+    this.screen = 'fight';
+    this.updateCamSnap();
+  }
+  exitTraining() {
+    this.training = false;
+    this.pressLog = [];
+    this.trainMove = null;
+    this.quitToTitle();
+  }
+  trainingTick(pad1) {
+    // last-presses log: the pad's attack buttons are already edge-triggered
+    const push = (label) => {
+      this.pressLog.push({ label, frame: this.frame });
+      if (this.pressLog.length > 8) this.pressLog.shift();
+    };
+    if (pad1.light && pad1.heavy) push('THROW');
+    else if (pad1.crouch && pad1.light) push('LOW');
+    else if (pad1.light) push('LIGHT');
+    else if (pad1.heavy) push('HEAVY');
+    if (pad1.special) push('SPECIAL');
+    if (pad1.super) push('SUPER');
+    if (pad1.jumpPressed) push('JUMP');
+    if (pad1.dash !== 0) push('DASH');
+    if (this.p1.state === 'attack' && this.p1.move) this.trainMove = this.p1.move.def;
+    // the dummy never falls for good: a KO or a long knockdown refolds it
+    if (this.p2.hp <= 0 || this.p2.state === 'ko') {
+      this.p2.hp = this.p2.maxHp;
+      this.p2.state = 'idle';
+      this.p2.stateT = 0;
+      this.p2.x = 850;
+      this.p2.vx = 0;
+      this.p2.crease = MATCH.creaseMax;
+      this.p1.combo = 0;
+      this.p1.comboTimer = 0;
+    }
+    if (this.p1.hp < this.p1.maxHp) this.p1.hp = this.p1.maxHp;
   }
   // trials ------------------------------------------------------------------
   startTrial(typeIdx) {
@@ -332,7 +405,7 @@ class Game {
       return;
     }
     let pad1, pad2;
-    if (this.trial) {
+    if (this.trial || this.training) {
       pad1 = this.input.pad(1, this.p1.facing);
       pad2 = IDLE;
     } else {
@@ -350,9 +423,10 @@ class Game {
     fx.update();
     this.stats.p1.maxCombo = Math.max(this.stats.p1.maxCombo, this.p1.combo);
     this.stats.p2.maxCombo = Math.max(this.stats.p2.maxCombo, this.p2.combo);
+    if (this.training) this.trainingTick(pad1);
     if (this.trial) {
       if (!this.trial.cleared) this.trialResetCheck();
-    } else {
+    } else if (!this.training) {
       this.timerFrames -= 1;
       if (this.timerFrames <= 0) { this.timeoutRound(); this.updateCamLerp(); return; }
       if (this.p1.hp <= 0 || this.p2.hp <= 0) { this.koRound(); this.updateCamLerp(); return; }
@@ -462,6 +536,7 @@ class Game {
       if (clicked) for (const b of UI.titleBtns) if (hit(b)) act = b.id;
       if (enter) act = 'fight';
       if (act === 'fight') { this.ladder.active = false; this.sound.uiPick(); this.screen = 'select'; }
+      else if (act === 'training') { this.sound.uiPick(); this.startTraining(); }
       else if (act === 'ladder') { this.armLadder(); this.sound.uiPick(); this.screen = 'select'; }
       else if (act === 'trials') { this.sound.uiPick(); this.screen = 'trials'; }
       else if (act === 'how') { this.sound.uiPick(); this.screen = 'how'; }
@@ -522,6 +597,8 @@ class Game {
     } else if (this.screen === 'fight') {
       if (this.trial) {
         if (esc) this.exitTrial();
+      } else if (this.training) {
+        if (esc) this.exitTraining();
       } else if (this.paused) {
         if (esc || inp.wasPressed('p')) this.paused = false;
         else if (clicked) {

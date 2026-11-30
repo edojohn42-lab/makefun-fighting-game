@@ -93,20 +93,40 @@ p1.comboTimer=70;
 p1.move={def:p1.def.heavy,kind:'heavy',hitsLanded:1,lastHitFrame:p1.def.heavy.startup};
 p1.state='attack';
 p1.stateT=p1.def.heavy.startup+1;
+// the read: Kabuto's heavy whiffed and is deep in its recovery (frame
+// startup+active+9 of startup+active+recovery) when Tsuno's fifth hit lands
 p2.move={def:p2.def.heavy,kind:'heavy',hitsLanded:0,lastHitFrame:0};
 p2.state='attack';
-p2.stateT=3;
+p2.stateT=p2.def.heavy.startup+p2.def.heavy.active+9;
 p2.flashT=6;
 const hx=p2.x-p2.width/2-6;
 const hy=p2.y-p2.height*0.62;
 fx.burst(hx,hy,p1.def.accent,true);
 whiteSparks(fx,hx,hy,6);
-fx.floater(400,475,'5 HIT COMBO','#ffd94a',true);
-fx.floater(400,545,'TOTAL DMG 52','#ffffff',true);
+fx.floater(400,468,'5 HIT COMBO','#ffd94a',true);
+const chip=(x,text,color,bg)=>fx.floaters.push({x,y:520,text,color,bg,chip:true,life:999,max:999,age:99});
+const hv=p1.def.heavy;
+const onBlock=hv.blockstun-((hv.active-1)+hv.recovery);
+chip(309,'WHIFF PUNISH!','#ff7a4d');
+chip(400,'HIT-STOP 7 F','#ffd94a');
+chip(492,`${onBlock} ON BLOCK`,'#7db1ff');
 fx.floater(p2.x+30,p2.y-p2.height-10,`${p1.def.heavy.damage}`,p1.def.accent,true);
 fx.floater(p2.x+82,p2.y-p2.height+42,'PUNISH!','#ff5a3c',true);
 fx.caption(p2.x+16,p2.y-p2.height-70,p1.def.heavy,p1.def.accent,p1.def.heavy.damage);
 fx.markReach(p1,p1.def.heavy);
+// analyst strips, every value taken from the two fighters' real move data:
+// the combo is Tsuno's air light, light, dash attack, special and heavy
+const seq=['airLight','light','dashAttack','special','heavy'].map((k)=>p1.def[k]);
+const tot=seq.reduce((s,m)=>s+m.damage,0);
+const onHit=hv.hitstun-((hv.active-1)+hv.recovery);
+game.comboInfo={
+readTitle:'THE READ: WHIFF PUNISH',
+readLines:[`${p2.def.heavy.name.toUpperCase()} MISSED`,`PUNISHED IN ITS ${p2.def.heavy.recovery} F RECOVERY`],
+comboTitle:`THE COMBO: 5 HITS, ${tot} DAMAGE`,
+comboLines:[seq.slice(0,3).map((m)=>`${m.name.toUpperCase()} ${m.damage}`).join(' · '),seq.slice(3).map((m)=>`${m.name.toUpperCase()} ${m.damage}`).join(' · ')],
+frameTitle:'THE FRAME: HIT-STOP 7 F',
+frameLines:[`${hv.name.toUpperCase()} ${onHit>0?'+':''}${onHit} ON HIT, ${onBlock} ON BLOCK`,'HIT-STOP FREEZES BOTH FIGHTERS FOR 7 F'],
+};
 for(let i=0;i<7;i+=1)fx.update();
 fx.addShake(5);
 }
@@ -134,8 +154,9 @@ game.roundLog=[
 {winnerSide:1,ko:true,hpPct:64,timeLeft:0},
 ];
 game.stats=freshStats();
-game.stats.p1={maxCombo:7,damage:204,blocks:9,throws:2,folds:2,breaks:1};
-game.stats.p2={maxCombo:4,damage:154,blocks:12,throws:1,folds:0,breaks:1};
+game.stats.p1={maxCombo:7,damage:204,hits:31,punishes:3,blocks:9,throws:2,folds:2,breaks:1};
+game.stats.p2={maxCombo:4,damage:154,hits:24,punishes:1,blocks:12,throws:1,folds:0,breaks:1};
+game.h2h={'hane:tsuno':{a:'hane',b:'tsuno',aWins:3,bWins:1,streakId:'hane',streak:2}};
 }
 export function stageShot(game,name,helpers){
 if(name==='fight')stageFight(game,helpers);
