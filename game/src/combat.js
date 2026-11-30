@@ -120,13 +120,16 @@ export class Effects {
         if (!boxesOverlap(box, f.hurtBox())) continue;
         pr.hitsLeft -= 1;
         const blocked = f.blocking && ((f.facing === 1 && pr.vx < 0) || (f.facing === -1 && pr.vx > 0));
+        const parry = blocked && f.parryT <= MATCH.parryWindow;
         const fake = { damage: pr.damage, hitstun: pr.hitstun, blockstun: pr.blockstun, knockback: pr.knockback, launch: pr.launch };
-        const res = f.takeHit(fake, pr.owner, { blocked });
-        pr.owner.gainMeter(10);
+        const res = parry ? applyParry(pr.owner, f, this) : f.takeHit(fake, pr.owner, { blocked });
+        if (!parry) pr.owner.gainMeter(10);
         if (!blocked) { pr.owner.combo += 1; pr.owner.comboTimer = 70; }
         const hx = f.x - f.facing * (f.width / 2);
         const hy = f.y - f.height * 0.62;
-        if (blocked) {
+        if (parry) {
+          // applyParry already staged the gold burst, rings, floaters and hitstop.
+        } else if (blocked) {
           this.spark(hx, hy, '#9fd8ff', 8, 4);
           this.hitstop = 4;
           this.addShake(2);
@@ -144,6 +147,38 @@ export class Effects {
     }
     this.projectiles = this.projectiles.filter((p) => p.life > 0 && p.x > -80 && p.x < ARENA.width + 80);
   }
+}
+
+// A parry: the defender blocked within parryWindow frames of pressing block, so
+// the hit is turned back on its maker. The attacker is interrupted, takes the
+// riposte damage and stun, and the defender banks meter. Returns the riposte
+// result (damage dealt to the attacker) for the caller to report.
+function applyParry(attacker, defender, fx) {
+  const res = attacker.takeHit(
+    { damage: MATCH.parryDamage, hitstun: MATCH.parryStun, blockstun: 0, knockback: 6, launch: 0 },
+    defender, { blocked: false },
+  );
+  attacker.combo = 0;
+  defender.gainMeter(MATCH.parryMeter);
+  const hx = defender.x - defender.facing * (defender.width / 2);
+  const hy = defender.y - defender.height * 0.62;
+  fx.spark(hx, hy, '#ffd94a', 26, 9);
+  fx.ring(hx, hy, '#ffd94a');
+  fx.ring(hx, hy, '#ffffff');
+  for (let i = 0; i < 7; i += 1) {
+    const a = Math.random() * Math.PI * 2;
+    const s = 2 + Math.random() * 5;
+    fx.particles.push({
+      kind: 'spark', x: hx, y: hy,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.5,
+      life: 22, max: 26, size: 6 + Math.random() * 3.5, color: '#ffffff',
+    });
+  }
+  fx.hitstop = 8;
+  fx.addShake(6);
+  fx.floater(defender.x, defender.y - defender.height - 44, 'PARRY!', '#ffd94a', true);
+  fx.floater(attacker.x, attacker.y - attacker.height - 18, `${res.damage}`, '#ffd94a', true);
+  return { ...res, parry: true };
 }
 
 // Resolve one attacker's active hitbox against the defender. Returns an event object
@@ -164,13 +199,25 @@ export function resolveAttack(attacker, defender, fx) {
   // comes from the right, a fighter facing left blocks what comes from the left.
   const blocked = defender.blocking && defender.grounded
     && ((defender.facing === 1 && attacker.x > defender.x) || (defender.facing === -1 && attacker.x < defender.x));
+  // A fresh block — pressed within parryWindow frames of the hit landing — is a
+  // parry, not a block: the hit is turned back on the attacker.
+  const parry = blocked && defender.parryT <= MATCH.parryWindow;
   // Multi-hit moves land again only after a short gap, so one swing is not ten hits.
   if (attacker.move.hitsLanded > 0 && attacker.stateT - (attacker.move.lastHitFrame || 0) < 12) return null;
-  const res = defender.takeHit(m, attacker, { blocked });
-  attacker.move.hitsLanded += 1;
-  attacker.move.lastHitFrame = attacker.stateT;
+  let res;
+  if (parry) {
+    res = applyParry(attacker, defender, fx);
+  } else {
+    res = defender.takeHit(m, attacker, { blocked });
+  }
+  // A parried attacker has no move left (takeHit interrupted it), so the
+  // hit-count bookkeeping below only applies when the move survived.
+  if (attacker.move) {
+    attacker.move.hitsLanded += 1;
+    attacker.move.lastHitFrame = attacker.stateT;
+  }
   attacker.hasHit = true;
-  attacker.gainMeter(blocked ? MATCH.meterOnBlock : MATCH.meterOnHit);
+  attacker.gainMeter(parry ? 0 : (blocked ? MATCH.meterOnBlock : MATCH.meterOnHit));
   if (!blocked) {
     attacker.combo += 1;
     attacker.comboTimer = 70;
@@ -180,7 +227,9 @@ export function resolveAttack(attacker, defender, fx) {
 
   const hx = defender.x - defender.facing * (defender.width / 2);
   const hy = defender.y - defender.height * 0.62;
-  if (blocked) {
+  if (parry) {
+    // applyParry already staged the gold burst, rings, floaters and hitstop.
+  } else if (blocked) {
     fx.spark(hx, hy, '#9fd8ff', 8, 4);
     fx.hitstop = 4;
     fx.addShake(2);

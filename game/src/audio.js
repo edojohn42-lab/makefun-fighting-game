@@ -93,6 +93,13 @@ export class SoundBank {
     this.tone({ freq: 60, freqEnd: 30, dur: 0.22, vol: 0.4, type: 'sine' });
   }
   blockHit() { this.tone({ freq: 900, freqEnd: 500, dur: 0.07, vol: 0.25, type: 'square' }); this.noise({ dur: 0.06, vol: 0.18, freq: 4000 }); }
+  parry() {
+    // A bright metallic chime: two rising tones over a high shimmer — the sound
+    // of a blow turned back on its maker, distinct from the dull block thud.
+    this.tone({ freq: 1240, dur: 0.1, vol: 0.3, type: 'triangle' });
+    this.tone({ freq: 1860, dur: 0.16, vol: 0.28, type: 'triangle', when: 0.05 });
+    this.noise({ dur: 0.14, vol: 0.2, freq: 5200 });
+  }
   jump() { this.tone({ freq: 300, freqEnd: 620, dur: 0.12, vol: 0.12, type: 'sine' }); }
   dash() { this.noise({ dur: 0.1, vol: 0.14, freq: 1800, q: 3 }); }
   special() {

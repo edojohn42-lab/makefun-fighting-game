@@ -19,6 +19,13 @@ export const MATCH = {
   meterOnBlock: 6,
   meterOnTakeHit: 8,
   chipPercent: 0.12, // blocked hits still deal this share of damage
+  // Parry: blocking JUST as a hit lands (within parryWindow frames of pressing
+  // block) turns the hit back on its maker — the attacker takes parryDamage,
+  // is knocked into parryStun frames of hitstun, and the defender banks meter.
+  parryWindow: 8,
+  parryDamage: 6,
+  parryStun: 18,
+  parryMeter: 25,
   walkSpeed: 3.4,
   jumpSpeed: -15.5,
   dashSpeed: 11,
@@ -51,7 +58,7 @@ export const FIGHTERS = [
     light: { ...MOVE_TEMPLATE.light, damage: 5, range: 62, reach: 44, startup: 4, recovery: 8 },
     heavy: { ...MOVE_TEMPLATE.heavy, damage: 10, range: 86, reach: 60, startup: 10, recovery: 16, launch: -5 },
     airLight: { damage: 4, range: 60, reach: 44, startup: 3, active: 4, recovery: 8, hitstun: 12, blockstun: 8, knockback: 3, launch: 0, meter: 10 },
-    airHeavy: { damage: 10, range: 84, reach: 58, startup: 9, active: 6, recovery: 14, hitstun: 18, blockstun: 12, knockback: 6, launch: -8, meter: 16 },
+    airHeavy: { name: 'Ember Dive', damage: 10, range: 84, reach: 58, startup: 9, active: 6, recovery: 14, hitstun: 18, blockstun: 12, knockback: 6, launch: -8, meter: 16 },
     special: {
       id: 'ember-dash', name: 'Ember Dash', cost: 25, damage: 9, range: 150, reach: 120,
       startup: 8, active: 10, recovery: 16, hitstun: 18, blockstun: 12, knockback: 8, launch: -4,
@@ -157,6 +164,7 @@ export const CONTROLS = {
     ['Move', 'A / D'],
     ['Jump', 'W'],
     ['Block', 'S (hold)'],
+    ['Parry (block just as a hit lands)', 'S, timed'],
     ['Light attack', 'F'],
     ['Heavy attack', 'G'],
     ['Special (25 meter)', 'H'],
@@ -167,6 +175,7 @@ export const CONTROLS = {
     ['Move', '← / →'],
     ['Jump', '↑'],
     ['Block', '↓ (hold)'],
+    ['Parry (block just as a hit lands)', '↓, timed'],
     ['Light attack', ','],
     ['Heavy attack', '.'],
     ['Special (25 meter)', '/'],

@@ -488,9 +488,15 @@ function meterBar(ctx, x, y, w, f, alignRight) {
 export function drawHUD(ctx, game) {
   const { p1, p2, round, timer } = game;
   const W = ARENA.width;
-  // Fighter names and round pips.
+  // Fighter names, with their archetype titles beside them.
   text(ctx, p1.def.name, 40, 26, 22, p1.def.color, 'left');
+  ctx.font = '800 22px system-ui, sans-serif';
+  const p1NameW = ctx.measureText(p1.def.name).width;
+  text(ctx, p1.def.title, 40 + p1NameW + 14, 27, 13, 'rgba(255,255,255,0.85)', 'left', 800);
   text(ctx, p2.def.name, W - 40, 26, 22, p2.def.color, 'right');
+  ctx.font = '800 22px system-ui, sans-serif';
+  const p2NameW = ctx.measureText(p2.def.name).width;
+  text(ctx, p2.def.title, W - 40 - p2NameW - 14, 27, 13, 'rgba(255,255,255,0.85)', 'right', 800);
   for (let i = 0; i < 2; i += 1) {
     ctx.fillStyle = i < p1.roundsWon ? '#ffd94a' : 'rgba(255,255,255,0.25)';
     ctx.beginPath();
@@ -574,8 +580,8 @@ export function drawHowTo(ctx, hoverBack) {
   ctx.fillRect(0, 0, ARENA.width, ARENA.height);
   outlineText(ctx, 'HOW TO PLAY', ARENA.width / 2, 80, 52, '#ffb347');
   const cols = [
-    { title: 'PLAYER 1 — left side', rows: [['Move', 'A / D'], ['Jump', 'W'], ['Block (hold back)', 'hold away from foe'], ['Light attack', 'F'], ['Heavy attack', 'G'], ['Special — 25 meter', 'H'], ['Super — full meter', 'J'], ['Dash', 'tap A A / D D']] },
-    { title: 'PLAYER 2 — right side', rows: [['Move', '← / →'], ['Jump', '↑'], ['Block (hold back)', 'hold away from foe'], ['Light attack', ','], ['Heavy attack', '.'], ['Special — 25 meter', '/'], ['Super — full meter', 'Right Shift'], ['Dash', 'tap ← ← / → →']] },
+    { title: 'PLAYER 1 — left side', rows: [['Move', 'A / D'], ['Jump', 'W'], ['Block (hold back)', 'hold away from foe'], ['Parry — block just as a hit lands', 'hold away, timed'], ['Light attack', 'F'], ['Heavy attack', 'G'], ['Special — 25 meter', 'H'], ['Super — full meter', 'J'], ['Dash', 'tap A A / D D']] },
+    { title: 'PLAYER 2 — right side', rows: [['Move', '← / →'], ['Jump', '↑'], ['Block (hold back)', 'hold away from foe'], ['Parry — block just as a hit lands', 'hold away, timed'], ['Light attack', ','], ['Heavy attack', '.'], ['Special — 25 meter', '/'], ['Super — full meter', 'Right Shift'], ['Dash', 'tap ← ← / → →']] },
   ];
   cols.forEach((col, ci) => {
     const x0 = 140 + ci * 560;
@@ -586,8 +592,8 @@ export function drawHowTo(ctx, hoverBack) {
       text(ctx, row[1], x0 + 400, y, 17, '#ffd94a', 'right', 800);
     });
   });
-  text(ctx, 'Hold AWAY from your opponent to block. Blocked hits only chip. Meter builds when you', ARENA.width / 2, 540, 17, '#ffffff', 'center', 600);
-  text(ctx, 'hit, block or take a hit — spend 25 on a special, 100 on a super. First to 2 rounds wins.', ARENA.width / 2, 566, 17, '#ffffff', 'center', 600);
+  text(ctx, 'Hold AWAY from your opponent to block — blocked hits only chip. Time the block just as a hit lands to PARRY:', ARENA.width / 2, 540, 17, '#ffffff', 'center', 600);
+  text(ctx, 'the attacker recoils and takes damage while you bank meter. Spend 25 on a special, 100 on a super. First to 2 rounds wins.', ARENA.width / 2, 566, 17, '#ffffff', 'center', 600);
   text(ctx, 'One player? Pick a CPU opponent on the select screen and fight the machine.', ARENA.width / 2, 592, 17, '#ffd94a', 'center', 600);
   drawButton(ctx, { x: 490, y: 622, w: 300, h: 52 }, 'BACK', hoverBack);
 }

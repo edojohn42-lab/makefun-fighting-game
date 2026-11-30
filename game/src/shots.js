@@ -4,7 +4,7 @@
 // and the same scene always lands on the same frame. Nothing here is drawn that the
 // game cannot do in play.
 
-import { Effects } from './combat.js';
+import { Effects, resolveAttack } from './combat.js';
 
 function idlePad() {
   return {
@@ -26,7 +26,11 @@ function baseFight(game, helpers, i1, i2, x1, x2) {
   game.p2.facing = -1;
 }
 
-/** The cover: Kira's heavy kick connects on Brutus mid-round, sparks flying. */
+/** The cover: Kira's Ember Dive connects on Brutus mid-round, sparks flying.
+ * The renderer's cover close-up (main.js) zooms the world 1.5x toward the
+ * fighters, so both read large; the frame carries the move's name, its real
+ * damage, the combo, and both supers ready — the information density the
+ * neighbours above us show and v3's sparse cover lacked. */
 function stageFight(game, helpers) {
   baseFight(game, helpers, 0, 1, 618, 700);
   const { p1, p2, fx } = game;
@@ -38,8 +42,8 @@ function stageFight(game, helpers) {
   p2.hp = 62;
   p1._ghost = 88;
   p2._ghost = 71;
-  p1.meter = 64;
-  p2.meter = 40;
+  p1.meter = 100; // both supers ready: the HUD says so on its own
+  p2.meter = 100;
   p1.combo = 3;
   p1.comboTimer = 70;
   // Kira is one frame into the active window of her AIR heavy — the dive kick —
@@ -68,7 +72,10 @@ function stageFight(game, helpers) {
       life: 22, max: 26, size: 6 + Math.random() * 3.5, color: '#ffffff',
     });
   }
-  fx.floater(p2.x, p2.y - p2.height - 18, '11', p1.def.accent, true);
+  // The move's name, its real damage, and the combo — all from the game's own
+  // data, not drawn-on decoration.
+  fx.floater(660, 430, `${p1.def.airHeavy.name.toUpperCase()}!`, '#ffd94a', true);
+  fx.floater(p2.x, p2.y - p2.height - 18, `${p1.def.airHeavy.damage}`, p1.def.accent, true);
   fx.floater(p1.x - 95, p1.y - p1.height - 64, '3 HITS!', '#ffd94a', true);
   // The frozen frame never advances the effects, so advance them by hand: the
   // sparks spread into a burst and the ring grows from 6 px to sheet-legible size.
@@ -86,47 +93,40 @@ function stageSelect(game, helpers) {
   game.cpuLevel = 3;
 }
 
-/** Volta's Arc Bolt arrives — and Mira BLOCKS it, blue sparks bursting off her
- * guard. The shot sells the bolt's full-arena range and a block that reads. */
+/** Brutus swings his heavy — and Kira PARRIES it. She pressed block two frames
+ * before the hit landed, inside the parry window, so the blow is turned back:
+ * Brutus recoils in hitstun, the gold burst and the PARRY! callout are the real
+ * combat code's own output. The hit is driven through resolveAttack itself, so
+ * the frame shows the mechanic, not a drawing of it. */
 function stageSpecial(game, helpers) {
-  baseFight(game, helpers, 2, 3, 320, 905);
+  baseFight(game, helpers, 1, 0, 700, 620);
   const { p1, p2, fx } = game;
-  game.round = 1;
-  game.timerFrames = Math.round(58.2 * 60);
-  p1.hp = 95;
-  p2.hp = 80;
-  p1._ghost = 95;
-  p2._ghost = 80;
-  p1.meter = 100;
-  p2.meter = 100;
-  p1.move = { def: p1.def.special, kind: 'special', hitsLanded: 0, projectileSpawned: true };
+  game.round = 2;
+  game.timerFrames = Math.round(61.5 * 60);
+  p1.roundsWon = 1;
+  p2.roundsWon = 1;
+  p1.hp = 78;
+  p2.hp = 90;
+  p1._ghost = 78;
+  p2._ghost = 90;
+  p1.meter = 55;
+  p2.meter = 75; // the parry banks 25 meter: Kira leaves this frame SUPER READY
+  p1.combo = 0;
+  p2.combo = 0;
+  // Brutus is on the first active frame of his heavy; Kira is holding her guard
+  // two frames after pressing block — inside the 8-frame parry window. Fighters
+  // face each other (baseFight faces them by side; here they are swapped).
+  p1.facing = -1;
+  p2.facing = 1;
+  p1.move = { def: p1.def.heavy, kind: 'heavy', hitsLanded: 0 };
   p1.state = 'attack';
-  p1.stateT = p1.def.special.startup + 2;
-  // Mira is grounded, holding away — the blocking pose — as the bolt connects
-  // with her guard at her front edge.
+  p1.stateT = p1.def.heavy.startup;
   p2.state = 'block';
   p2.stateT = 2;
-  fx.spawnProjectile(p1, p1.def.special, 1);
-  const pr = fx.projectiles[0];
-  pr.x = p2.x - p2.width / 2 - 34;
-  const bx = pr.x + 18; // the contact point, a breath in front of Mira's guard
-  // The trail behind the bolt (its range story), then the block burst itself.
-  // A blocked hit bursts PURELY in the game's block blue — no white core — so
-  // the frame cannot be misread as a clean hit landing.
-  fx.spark(545, pr.y, p1.def.accent, 8, 3.5);
-  fx.spark(450, pr.y, p1.def.accent, 6, 3);
-  fx.spark(380, pr.y, p1.def.accent, 5, 2.5);
-  for (let i = 0; i < 20; i += 1) {
-    const a = Math.random() * Math.PI * 2;
-    const s = (0.3 + Math.random() * 0.7) * 7;
-    fx.particles.push({
-      kind: 'spark', x: bx, y: pr.y,
-      vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1.5,
-      life: 16 + Math.random() * 10, max: 26, size: 2.5 + Math.random() * 3.5, color: '#9fd8ff',
-    });
-  }
-  fx.ring(bx, pr.y, '#9fd8ff');
-  fx.ring(bx, pr.y, '#9fd8ff');
+  p2.parryT = 2;
+  const hit = resolveAttack(p1, p2, fx);
+  if (!hit || !hit.parry) throw new Error('stageSpecial: expected the staged hit to parry');
+  // Same frozen-frame treatment as the cover: spread the burst before it is seen.
   for (let i = 0; i < 6; i += 1) fx.update();
 }
 

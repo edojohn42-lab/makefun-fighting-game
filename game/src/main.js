@@ -190,7 +190,8 @@ function updateFight() {
   const hit2 = resolveAttack(p2, p1, fx);
   for (const hit of [hit1, hit2]) {
     if (!hit) continue;
-    if (hit.blocked) sound.blockHit();
+    if (hit.parry) sound.parry();
+    else if (hit.blocked) sound.blockHit();
     else if (hit.move.damage >= 10) sound.heavyHit();
     else sound.lightHit();
   }
@@ -370,6 +371,16 @@ function render() {
   if (game.fx.shake > 0) {
     ctx.translate((Math.random() - 0.5) * game.fx.shake, (Math.random() - 0.5) * game.fx.shake);
   }
+  // Close-up: the frozen cover and special frames zoom the world toward the
+  // fighters, so both read ~1.5x larger at contact-sheet size. The HUD is drawn
+  // below, outside the camera transforms, so it stays full-frame and legible.
+  if (game.frozen && (game.shotName === 'fight' || game.shotName === 'special') && game.p1 && game.p2) {
+    const cx = (game.p1.x + game.p2.x) / 2;
+    const cy = game.shotName === 'fight' ? 430 : 500; // dive kick is airborne; the parry is grounded
+    ctx.translate(cx, cy);
+    ctx.scale(1.5, 1.5);
+    ctx.translate(-cx, -cy);
+  }
   drawStage(ctx, t);
   if (game.screen === 'title') {
     drawTitle(ctx, t, game._hoverStart, game._hoverHow);
@@ -383,13 +394,17 @@ function render() {
       drawFighter(ctx, game.p1, t);
       drawProjectiles(ctx, game.fx, t);
       drawParticles(ctx, game.fx);
-      drawHUD(ctx, { p1: game.p1, p2: game.p2, round: game.round, timer: game.timerFrames / 60 });
     }
+  }
+  ctx.restore();
+  // Overlays without the camera transforms: HUD, banners, pause and match-end
+  // screens always sit full-frame, even under the cover close-up or KO punch-in.
+  if ((game.screen === 'fight' || game.screen === 'matchend') && game.p1 && game.p2) {
+    drawHUD(ctx, { p1: game.p1, p2: game.p2, round: game.round, timer: game.timerFrames / 60 });
     if (game.banner) drawBanner(ctx, game.banner.line1, game.banner.line2, game.banner.color);
     if (game.screen === 'fight' && game.paused) drawPause(ctx, game._hoverResume, game._hoverQuit);
     if (game.screen === 'matchend') drawMatchEnd(ctx, game, game._hoverRematch, game._hoverMenu);
   }
-  ctx.restore();
   // Super flash: a white frame on the biggest moments.
   if (game.fx.flash > 0) {
     ctx.fillStyle = `rgba(255,255,255,${Math.min(0.5, game.fx.flash / 14)})`;

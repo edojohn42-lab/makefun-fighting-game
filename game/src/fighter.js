@@ -33,6 +33,7 @@ export class Fighter {
     this.ai = { nextThink: 0, plan: 'approach', planT: 0, aggression: 0.55 };
     this.airSpecial = false;
     this.invulnT = 0;
+    this.parryT = 99; // frames since this fighter pressed block (99 = not blocking)
   }
 
   get width() { return this.def.width; }
@@ -59,6 +60,7 @@ export class Fighter {
     this.comboTimer = 0;
     this.flashT = 0;
     this.invulnT = 0;
+    this.parryT = 99;
   }
 
   fullReset(x) {
@@ -133,6 +135,9 @@ export class Fighter {
       this.comboTimer -= 1;
       if (this.comboTimer === 0) this.combo = 0;
     }
+    // Parry timing: parryT counts the frames since this fighter pressed block,
+    // so combat can tell a fresh, timed block from a held one.
+    if (this.state === 'block') this.parryT += 1;
     // Face the opponent whenever free to act.
     if (!this.busy && this.state !== 'ko') {
       this.facing = opponent.x >= this.x ? 1 : -1;
@@ -154,7 +159,12 @@ export class Fighter {
           if (this.dashT <= 0) { this.state = 'idle'; this.vx = 0; }
           break;
         }
-        if (pad.block && this.grounded) { this.state = 'block'; this.vx = 0; break; }
+        if (pad.block && this.grounded) {
+          if (this.state !== 'block') this.parryT = 0; // fresh block press: parry window opens
+          this.state = 'block';
+          this.vx = 0;
+          break;
+        }
         if (pad.crouch && this.grounded && !pad.block) { this.state = 'crouch'; this.vx = 0; break; }
         if (this.state === 'block' && !pad.block) this.state = 'idle';
         if (this.state === 'crouch' && !pad.crouch) this.state = 'idle';
