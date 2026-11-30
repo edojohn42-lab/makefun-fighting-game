@@ -1,7 +1,6 @@
-// render.js — every pixel of Paper Clash: stages, origami fighters, HUD and
-// screens, drawn with flat facet polygons on a 1280x720 canvas. All layout
-// rectangles live in UI below so the mouse hit-tests in main.js and the
-// drawing here can never drift apart.
+// render.js — all drawing. Canvas 1280x800 (1.60); scenes compose in a
+// 720-tall space the Renderer offsets by +40.
+// Layout rectangles live in UI below, shared with main.js hit-tests.
 import { ARENA, MATCH, FIGHTERS, MOVE_SLOTS, PATTERNS, STAGES, LADDER, TRIAL_TYPES, contentLine, badgeFor, isLocked } from './config.js';
 import { stepLabel } from './trials.js';
 
@@ -12,17 +11,17 @@ const CREAM = '#fff6da';
 const FONT = (s) => `bold ${s}px Arial, sans-serif`;
 const FONTX = (s) => `900 ${s}px 'Arial Black', Arial, sans-serif`;
 
-// hex colour helpers
+
 function hx(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
 function mix(a, b, t) {
   const A = hx(a), B = hx(b);
   return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(',')})`;
 }
 function alpha(c, a) { const A = hx(c); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; }
-// deterministic scatter for dust, rain and book spines
+
 function rnd(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
-// canvas micro-helpers (bound to the active context)
+
 let X = null; // ctx
 function poly(pts, fill) {
   X.beginPath();
@@ -88,7 +87,7 @@ function wrap(s, x, y, size, color, maxW, lh, align = 'center') {
   lines.forEach((l, i) => txt(l, x, y + i * lh, size, color, align));
   return lines.length;
 }
-// a cream menu button with the little red pin on its top edge
+
 function button(r, title, sub, hot) {
   rrect(r.x, r.y, r.w, r.h, 10, hot ? '#fff3cf' : 'rgba(16,22,40,0.92)', hot ? GOLD : 'rgba(255,255,255,0.75)', hot ? 3 : 2);
   circ(r.x + r.w / 2, r.y + 2, 4, '#e84a5f');
@@ -101,8 +100,7 @@ function button(r, title, sub, hot) {
 }
 function inR(r, x, y) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h; }
 
-// frame-data derivations from the engine's own move definitions: advantage
-// = defender stun - attacker busy time ((active-1)+recovery). Throws: none.
+// frame-data derivations from the engine's own move definitions.
 export function advOnBlock(m) { return m.kind === 'throw' ? null : m.blockstun - ((m.active - 1) + m.recovery); }
 export function advOnHit(m) { return m.kind === 'throw' ? null : m.hitstun - ((m.active - 1) + m.recovery); }
 export function fmtAdv(n) { return n > 0 ? `+${n}` : n < 0 ? `${n}` : '±0'; }
@@ -111,9 +109,7 @@ export function bestReach(def) {
   for (const s of MOVE_SLOTS) r = Math.max(r, def[s.key].reachCm);
   return r;
 }
-// how many of bDef's blockable moves aDef can punish on block: the defender
-// is free -adv frames before the attacker, and aDef's fastest grounded
-// normal starts up inside that window.
+
 export function punishableCount(aDef, bDef) {
   const fastest = Math.min(...['light', 'heavy', 'low', 'dashAttack'].map((k) => aDef[k].startup));
   let n = 0, total = 0;
@@ -126,7 +122,7 @@ export function punishableCount(aDef, bDef) {
   return { n, total, fastest };
 }
 
-// layout rectangles shared with main.js hit-tests
+
 export const UI = {
   titleBtns: [
     { id: 'fight', x: 455, y: 398, w: 370, h: 42 },
@@ -135,11 +131,11 @@ export const UI = {
     { id: 'how', x: 455, y: 542, w: 370, h: 42 },
     { id: 'training', x: 455, y: 590, w: 370, h: 42 },
   ],
-  fightBtn: { x: 380, y: 628, w: 225, h: 56 },
-  selLadderBtn: { x: 650, y: 628, w: 290, h: 56 },
-  stageChip: (i) => ({ x: 24 + i * 178, y: 556, w: 172, h: 46 }),
-  cell: (side, i) => ({ x: (side === 1 ? 36 : 892) + (i % 6) * 60, y: 448 + Math.floor(i / 6) * 40, w: 56, h: 36 }),
-  panel: (side) => (side === 1 ? { x: 24, y: 70, w: 376, h: 470 } : { x: 880, y: 70, w: 376, h: 470 }),
+  fightBtn: { x: 984, y: 656, w: 276, h: 54 },
+  selLadderBtn: { x: 20, y: 656, w: 276, h: 54 },
+  stageChip: (i) => ({ x: 322 + i * 92, y: 656, w: 86, h: 48 }),
+  gridCell: (i) => ({ x: 322 + (i % 6) * 108, y: 50 + Math.floor(i / 6) * 116, w: 100, h: 108 }),
+  panel: (side) => (side === 1 ? { x: 20, y: 76, w: 276, h: 486 } : { x: 984, y: 76, w: 276, h: 486 }),
   trialRow: (i) => ({ x: 340, y: 196 + i * 62, w: 600, h: 54 }),
   trialPrev: { x: 322, y: 102, w: 44, h: 52 },
   trialNext: { x: 914, y: 102, w: 44, h: 52 },
@@ -157,7 +153,7 @@ export const UI = {
   howBack: { x: 455, y: 636, w: 370, h: 46 },
 };
 
-// paper patterns: drawn clipped inside the body silhouette
+
 function drawPattern(kind, w, h, dark) {
   X.save();
   X.globalAlpha = 0.16;
@@ -187,144 +183,208 @@ function drawPattern(kind, w, h, dark) {
   X.restore();
 }
 
-// fighter art: facet polygons in design space (x -50..50, y -100..0, feet at 0).
-// shade codes: p paper, c colour, d dark, a accent, w white, k near-black,
-// l colour lightened, m colour/dark mid.
+// fighter art: facet polygons, design space x -50..50, y -100..0, feet at 0.
+// shades: p paper c colour l light s shadow m mid d dark e cream g gold
+// a accent w white k black. PAL deepens config hues (render-only).
+const PAL = {
+  hane: ['#e5324e', '#7e1a2c'], tsuno: ['#2b4bd8', '#16255e'],
+  inari: ['#e86a17', '#7e3405'], pon: ['#22b455', '#0d5c2a'],
+  cho: ['#e84fa8', '#7e1e5c'], kamakiri: ['#4fc41a', '#256b08'],
+  komori: ['#4a3fb8', '#241a5e'], kani: ['#e63c22', '#7e1a0c'],
+  kame: ['#12805f', '#0a4634'], kabuto: ['#c07f16', '#5e3a08'],
+  moriko: ['#7a55c0', '#3a2566'], ryu: ['#0da05c', '#065032'],
+};
 function shadeOf(def, code) {
   switch (code) {
     case 'p': return def.paper;
     case 'c': return def.color;
     case 'd': return def.dark;
     case 'a': return def.accent;
+    case 'e': return CREAM;
+    case 'g': return GOLD;
     case 'w': return '#ffffff';
-    case 'k': return '#232833';
-    case 'l': return mix(def.color, '#ffffff', 0.48);
-    default: return mix(def.color, def.dark, 0.5);
+    case 'k': return '#20242e';
+    case 'l': return mix(def.color, '#ffffff', 0.3);
+    case 's': return mix(def.color, def.dark, 0.52);
+    default: return mix(def.color, def.dark, 0.28);
   }
 }
 const ART = {
   hane: { parts: [
-    ['c', -36, -76, -54, -100, -28, -82], ['d', -28, -82, -40, -104, -20, -84],
-    ['d', -7, -40, -2, 0, -11, 0, -13, -38], ['d', 7, -40, 12, 0, 3, 0, 1, -38],
-    ['p', -30, -62, 0, -85, 27, -66, 4, -45, -19, -44], ['c', 0, -85, 27, -66, 4, -45],
-    ['c', -25, -64, 10, -73, 17, -51, -9, -47], ['p', 13, -63, 25, -93, 33, -91, 23, -59],
-    ['c', 23, -93, 35, -97, 37, -88, 25, -85], ['a', 33, -94, 60, -88, 33, -86],
-  ], detail(def) { circ(29, -91, 2.6, INK); } },
+    ['s',-26,-66,-58,-80,-50,-58,-24,-56],['c',-26,-60,-62,-62,-52,-46,-24,-50],
+    ['l',-24,-52,-56,-40,-44,-34,-22,-44],
+    ['d',-7,-40,-2,0,-11,0,-13,-38],['d',7,-40,12,0,3,0,1,-38],
+    ['c',-30,-64,2,-88,30,-68,6,-44,-20,-44],['e',-20,-44,6,-44,16,-58,-8,-56],
+    ['s',-24,-66,8,-84,22,-64,-4,-52],['l',-16,-64,10,-78,18,-60,-2,-52],
+    ['c',-8,-62,12,-70,14,-56,0,-50],['g',10,-78,18,-60,12,-70],
+    ['c',20,-72,30,-96,38,-94,30,-66],['e',26,-80,32,-94,36,-92,30,-72],
+    ['c',28,-96,40,-100,42,-92,30,-90],['g',30,-98,24,-108,36,-100],
+    ['g',40,-97,62,-91,40,-90],
+  ], detail(def) { circ(34, -95, 2.6, INK); circ(34.9, -95.9, 1, '#ffffff'); } },
   tsuno: { parts: [
-    ['d', -47, -68, -58, -46, -48, -44],
-    ['d', -37, -30, -29, 0, -20, 0, -21, -30], ['d', -13, -30, -7, 0, 1, 0, 0, -30],
-    ['d', 15, -30, 21, 0, 29, 0, 27, -30], ['d', 31, -30, 37, 0, 43, 0, 41, -30],
-    ['c', -45, -79, 30, -83, 45, -58, 36, -29, -31, -25, -47, -52], ['l', -45, -79, 30, -83, 37, -63, -37, -61],
-    ['p', -31, -25, 36, -29, 30, -52, -25, -50],
-    ['d', 27, -67, 50, -61, 48, -33, 29, -29], ['p', 37, -49, 53, -45, 51, -31, 35, -29],
-    ['w', 29, -65, 20, -90, 40, -71], ['w', 43, -63, 44, -86, 53, -65], ['a', 25, -57, 11, -66, 23, -45],
-  ], detail(def) { circ(40, -52, 2.6, INK); circ(47, -38, 1.8, INK); } },
-  inari: { parts: [
-    ['c', -29, -60, -59, -85, -40, -47], ['d', -31, -51, -63, -58, -41, -36],
-    ['l', -27, -71, -53, -97, -33, -61], ['c', -25, -43, -57, -29, -33, -29], ['a', -33, -79, -45, -101, -25, -75],
-    ['d', -19, -30, -15, 0, -8, 0, -6, -28], ['d', 9, -28, 15, 0, 21, 0, 19, -28],
-    ['c', -27, -59, 16, -65, 29, -44, 10, -27, -17, -29], ['p', -4, -61, 16, -65, 21, -45, 1, -39],
-    ['d', 13, -45, 31, -37, 29, -27, 11, -33],
-    ['l', 15, -65, 34, -73, 41, -56, 26, -45, 13, -50], ['p', 31, -61, 49, -54, 33, -47],
-    ['d', 15, -65, 11, -85, 24, -71], ['d', 27, -69, 29, -87, 39, -67],
-  ], detail(def) { circ(29, -59, 2.6, INK); } },
-  pon: { parts: [
-    ['d', -31, -28, -45, -7, -37, 0, -20, -15], ['d', 25, -28, 41, -9, 33, 0, 17, -15],
-    ['a', -46, -5, -23, -5, -23, 0, -46, 0], ['a', 20, -5, 43, -5, 43, 0, 20, 0],
-    ['c', -47, -52, -31, -77, 26, -79, 47, -54, 34, -27, -33, -25], ['l', -31, -77, 26, -79, 35, -59, -27, -59],
-    ['p', -31, -29, 33, -29, 27, -53, -25, -53], ['d', -41, -48, -53, -29, -45, -23, -33, -37],
+    ['d',-47,-68,-58,-46,-48,-44],
+    ['d',-38,-32,-30,0,-19,0,-20,-32],['s',-14,-32,-7,0,2,0,1,-32],
+    ['d',14,-32,20,0,30,0,28,-32],['s',30,-32,36,0,44,0,42,-32],
+    ['e',-30,-6,-19,-6,-19,0,-30,0],['e',-7,-6,2,-6,2,0,-7,0],
+    ['e',20,-6,30,-6,30,0,20,0],['e',36,-6,44,-6,44,0,36,0],
+    ['c',-46,-80,28,-86,46,-58,36,-28,-32,-24,-48,-52],['l',-46,-80,28,-86,36,-64,-38,-62],
+    ['s',-18,-84,8,-93,22,-84,0,-75],
+    ['e',-32,-24,36,-28,28,-50,-26,-48],
+    ['s',26,-68,50,-62,48,-32,28,-28],['e',36,-48,53,-45,51,-30,34,-28],
+    ['e',28,-66,18,-92,40,-72],['e',42,-64,44,-88,54,-66],
+    ['g',19,-91,24,-80,27,-74],['g',45,-87,50,-76,52,-68],
   ], detail(def) {
-    circ(-18, -81, 9, def.color); circ(18, -81, 9, def.color);
-    circ(-18, -82, 5.5, '#ffffff'); circ(18, -82, 5.5, '#ffffff');
-    circ(-17, -82, 2.8, INK); circ(19, -82, 2.8, INK);
+    circ(38, -52, 2.8, INK); circ(38.9, -52.9, 1, '#ffffff'); circ(48, -38, 1.8, INK);
+    X.beginPath(); X.arc(44, -29, 4.2, 0.3, Math.PI - 0.4); X.strokeStyle = GOLD; X.lineWidth = 2; X.stroke();
+  } },
+  inari: { parts: [
+    ['c',-27,-70,-53,-99,-33,-62],['e',-45,-92,-53,-99,-40,-84],
+    ['l',-29,-58,-60,-84,-41,-46],['e',-52,-78,-60,-84,-46,-68],
+    ['s',-28,-58,-58,-88,-44,-46,-26,-44],['s',-26,-46,-58,-30,-34,-28],
+    ['d',-19,-30,-15,0,-8,0,-6,-28],['d',9,-28,15,0,21,0,19,-28],
+    ['e',-15,-5,-8,-5,-8,0,-15,0],['e',15,-5,21,-5,21,0,15,0],
+    ['c',-27,-60,16,-66,29,-44,10,-26,-17,-28],['l',-27,-60,16,-66,20,-54,-18,-50],
+    ['e',-2,-62,16,-66,21,-44,2,-38],
+    ['d',13,-48,10,-68,23,-54],['c',24,-52,27,-72,36,-50],['a',26,-57,28,-66,32,-55],
+    ['c',14,-50,32,-44,30,-28,12,-34],['e',24,-46,40,-40,30,-30,20,-36],
+    ['k',36,-42,42,-39,37,-35],
+  ], detail(def) { circ(27, -44, 2.6, INK); circ(27.9, -44.9, 1, '#ffffff'); } },
+  pon: { parts: [
+    ['s',-30,-30,-47,-8,-38,0,-19,-16],['d',25,-28,41,-9,33,0,17,-15],
+    ['g',-47,-5,-22,-5,-22,0,-47,0],['g',19,-5,44,-5,44,0,19,0],
+    ['c',-47,-52,-31,-78,26,-80,47,-54,34,-26,-33,-24],['l',-31,-78,26,-80,36,-58,-28,-58],
+    ['e',-31,-28,33,-28,27,-52,-25,-52],['s',-41,-48,-53,-29,-45,-22,-33,-36],
+    ['m',-28,-56,-10,-60,-12,-34,-27,-36],['c',-24,-78,-12,-78,-14,-88,-22,-88],
+    ['c',12,-78,24,-78,22,-88,14,-88],
+  ], detail(def) {
+    circ(-18, -90, 8.5, '#ffffff'); circ(18, -90, 8.5, '#ffffff');
+    circ(-17, -90, 3.4, INK); circ(19, -90, 3.4, INK);
+    circ(-18.2, -91.4, 1.3, '#ffffff'); circ(17.8, -91.4, 1.3, '#ffffff');
     X.beginPath(); X.arc(0, -44, 17, 0.25, Math.PI - 0.25); X.strokeStyle = def.dark; X.lineWidth = 2.4; X.stroke();
   } },
   cho: { parts: [
-    ['c', -5, -70, -53, -105, -59, -63, -19, -50], ['l', -14, -66, -44, -92, -46, -66, -18, -55],
-    ['d', -7, -47, -47, -51, -41, -19, -9, -25], ['l', 7, -67, 41, -93, 45, -57, 15, -49],
-    ['a', -38, -84, -31, -77, -38, -70, -45, -77],
-    ['d', -6, -73, 6, -73, 8, -19, -7, -19], ['c', -13, -52, -1, -58, 0, -40, -12, -38],
+    ['c',-5,-70,-53,-106,-59,-62,-19,-50],['l',-14,-66,-44,-93,-46,-66,-18,-55],
+    ['a',-38,-84,-31,-77,-38,-70,-45,-77],['e',-24,-58,-18,-53,-24,-48,-30,-53],
+    ['c',7,-68,43,-95,47,-58,15,-49],['l',14,-64,36,-82,38,-58,16,-52],
+    ['e',24,-72,30,-66,24,-60,18,-66],
+    ['s',-7,-48,-47,-52,-41,-19,-9,-25],['l',-12,-44,-36,-46,-32,-28,-10,-32],
+    ['s',7,-46,41,-50,37,-22,9,-26],
+    ['d',-6,-73,6,-73,8,-19,-7,-19],['c',-5,-58,5,-58,6,-40,-5,-40],
   ], detail(def) {
-    circ(0, -81, 8, def.color); circ(-3, -82, 2.2, INK); circ(3, -82, 2.2, INK);
+    circ(0, -81, 8, def.dark); circ(-3, -82, 2.4, '#ffffff'); circ(3, -82, 2.4, '#ffffff');
+    circ(-3.6, -82.6, 1.2, INK); circ(3.6, -82.6, 1.2, INK);
     line(-3, -87, -13, -101, def.dark, 2); line(3, -87, 13, -101, def.dark, 2);
     circ(-14, -102, 3, def.accent); circ(14, -102, 3, def.accent);
     line(-2, -30, -4, 0, def.dark, 2); line(3, -30, 5, 0, def.dark, 2);
   } },
   kamakiri: { parts: [
-    ['d', -45, -52, -20, -65, -13, -44, -35, -35], ['c', -45, -52, -56, -68, -36, -58],
-    ['d', -17, -44, -25, 0, -19, 0, -8, -42], ['d', 1, -42, 7, 0, 13, 0, 9, -40], ['d', -31, -46, -41, -15, -35, -13, -24, -44],
-    ['c', -19, -67, 8, -73, 15, -50, -9, -41],
-    ['l', 9, -73, 31, -79, 25, -57, 7, -57],
-    ['d', 11, -56, 31, -48, 27, -39, 9, -45], ['p', 25, -49, 49, -35, 51, -26, 27, -35],
-    ['c', 7, -44, 27, -32, 25, -23, 5, -33], ['l', 23, -32, 41, -20, 41, -13, 21, -23],
+    ['s',-45,-52,-20,-65,-13,-44,-35,-35],['l',-45,-52,-56,-68,-36,-58],
+    ['d',-17,-44,-25,0,-19,0,-8,-42],['d',1,-42,7,0,13,0,9,-40],['d',-31,-46,-41,-15,-35,-13,-24,-44],
+    ['c',-19,-67,8,-73,15,-50,-9,-41],['e',-12,-52,4,-55,6,-44,-10,-43],
+    ['s',4,-46,18,-36,14,-28,2,-36],
+    ['s',10,-52,26,-40,22,-32,8,-42],['c',22,-40,44,-30,42,-20,20,-30],
+    ['d',26,-31,30,-26,24,-27],['d',32,-28,36,-23,30,-24],
+    ['l',20,-30,40,-18,38,-12,18,-22],['k',38,-14,44,-10,36,-8],
+    ['c',10,-72,34,-78,24,-58],['l',14,-70,30,-74,24,-62],
   ], detail(def) {
-    circ(17, -69, 4.6, def.dark); circ(27, -71, 3.8, def.dark);
-    circ(18, -70, 1.8, def.accent); circ(28, -72, 1.4, def.accent);
-    line(14, -76, 4, -92, def.dark, 1.8); line(22, -78, 18, -95, def.dark, 1.8);
+    circ(16, -70, 5.5, '#eaffd0'); circ(28, -72, 4.6, '#eaffd0');
+    circ(16.8, -69.6, 2.6, INK); circ(28.6, -71.6, 2.2, INK);
+    circ(15.6, -71, 1.1, '#ffffff'); circ(27.4, -73, 1, '#ffffff');
+    line(13, -77, 3, -93, def.dark, 1.8); line(22, -79, 18, -96, def.dark, 1.8);
+    line(-38, -50, -24, -56, def.dark, 1.6); line(-34, -42, -22, -47, def.dark, 1.6);
   } },
   komori: { parts: [
-    ['d', -13, -63, -59, -85, -55, -39, -39, -47, -31, -33, -15, -43],
-    ['c', 9, -61, 53, -79, 51, -35, 35, -43, 25, -29, 7, -41], ['l', 16, -56, 42, -68, 42, -42, 18, -44],
-    ['c', -13, -67, 12, -67, 17, -27, -13, -27], ['p', -7, -60, 8, -60, 10, -32, -8, -32],
-    ['d', -11, -67, 11, -67, 13, -79, -13, -79], ['d', -10, -77, -15, -95, -3, -81], ['d', 10, -77, 15, -95, 3, -81],
+    ['s',-13,-63,-59,-86,-56,-40,-46,-48,-38,-36,-30,-44,-22,-34,-14,-43],
+    ['c',9,-61,54,-80,52,-36,43,-44,35,-32,27,-40,19,-30,8,-41],
+    ['l',16,-56,43,-69,43,-43,18,-44],
+    ['c',-13,-67,12,-67,17,-27,-13,-27],['e',-7,-60,8,-60,10,-32,-8,-32],
+    ['d',-11,-67,11,-67,13,-79,-13,-79],['d',-10,-77,-16,-96,-3,-81],['d',10,-77,16,-96,3,-81],
+    ['a',-8,-80,-11,-90,-5,-82],['a',8,-80,11,-90,5,-82],
   ], detail(def) {
-    circ(-5, -71, 2.4, def.accent); circ(5, -71, 2.4, def.accent);
-    poly([-3, -64, 0, -59, 3, -64], '#ffffff');
+    circ(-5, -71, 2.6, def.accent); circ(5, -71, 2.6, def.accent);
+    circ(-5.7, -71.7, 0.9, '#ffffff'); circ(4.3, -71.7, 0.9, '#ffffff');
+    poly([-4, -64, -1.5, -59, 1, -64], '#ffffff'); poly([1.5, -64, 4, -64, 2.8, -59], '#ffffff');
+    line(-13, -63, -46, -48, alpha(def.dark, 0.55), 1.6); line(-13, -63, -30, -44, alpha(def.dark, 0.55), 1.6);
+    line(9, -61, 43, -44, alpha(def.dark, 0.55), 1.6); line(9, -61, 27, -40, alpha(def.dark, 0.55), 1.6);
   } },
   kani: { parts: [
-    ['d', -41, -28, -53, -7, -47, -3, -33, -21], ['d', -25, -26, -31, -3, -25, -1, -15, -24],
-    ['d', 21, -26, 17, -3, 23, -1, 29, -24], ['d', 37, -28, 49, -6, 43, -3, 29, -21],
-    ['a', -47, -41, -30, -35, -31, -22, -47, -26],
-    ['c', -50, -38, -39, -73, 0, -85, 39, -73, 50, -38, 36, -25, -37, -25],
-    ['l', -39, -73, 0, -85, 39, -73, 14, -57, -17, -57], ['d', -17, -57, 14, -57, 11, -29, -13, -29],
-    ['d', -11, -83, -7, -97, -2, -83], ['d', 7, -83, 11, -97, 16, -83],
-    ['a', 29, -47, 55, -55, 59, -39, 41, -33], ['a', 31, -31, 53, -31, 55, -20, 35, -19],
+    ['d',-41,-28,-54,-7,-47,-3,-33,-21],['d',-25,-26,-32,-3,-26,-1,-15,-24],
+    ['d',21,-26,17,-3,23,-1,30,-24],['d',37,-28,50,-6,44,-3,30,-21],
+    ['s',-47,-41,-30,-35,-31,-22,-47,-26],['l',-44,-38,-34,-34,-35,-27,-44,-29],
+    ['c',-50,-38,-39,-74,0,-86,39,-74,50,-38,36,-25,-37,-25],
+    ['l',-39,-74,0,-86,39,-74,14,-58,-17,-58],
+    ['m',-36,-68,-14,-56,-15,-34,-34,-38],['m',14,-56,36,-68,34,-38,15,-34],
+    ['s',-17,-58,14,-58,11,-30,-13,-30],['e',-13,-30,11,-30,9,-24,-11,-24],
+    ['d',-11,-84,-7,-98,-2,-84],['d',7,-84,11,-98,16,-84],
+    ['s',28,-48,44,-52,46,-38,30,-34],
+    ['c',40,-56,62,-58,64,-42,46,-34],['l',46,-36,64,-40,62,-30,44,-28],
+    ['k',52,-44,58,-42,52,-38],
   ], detail(def) {
-    circ(-4, -99, 4.6, def.accent); circ(13, -99, 4.6, def.accent);
-    circ(-4, -99, 2.2, INK); circ(13, -99, 2.2, INK);
+    circ(-4, -100, 5, '#ffffff'); circ(13, -100, 5, '#ffffff');
+    circ(-4, -100, 2.4, INK); circ(13, -100, 2.4, INK);
+    circ(-4.8, -100.9, 1.1, '#ffffff'); circ(12.2, -100.9, 1.1, '#ffffff');
     line(-8, -38, 10, -38, def.dark, 2.4);
   } },
   kame: { parts: [
-    ['d', -41, -24, -53, -7, -41, -3, -28, -15], ['d', 27, -22, 44, -5, 32, -1, 19, -13],
-    ['c', -49, -30, -41, -73, 0, -87, 41, -73, 49, -30], ['l', -15, -85, 15, -85, 19, -49, -17, -49],
-    ['d', -41, -71, -16, -49, -18, -31, -39, -33], ['d', 16, -49, 41, -71, 39, -33, 18, -31],
-    ['a', -49, -30, 49, -30, 44, -19, -45, -19],
-    ['p', 35, -45, 55, -41, 53, -25, 35, -23],
-  ], detail(def) { circ(46, -36, 2.6, INK); } },
+    ['d',-41,-24,-54,-7,-41,-3,-28,-15],['d',27,-22,45,-5,33,-1,19,-13],
+    ['c',-49,-30,-41,-74,0,-88,41,-74,49,-30],
+    ['m',-38,-70,-16,-52,-17,-32,-38,-34],['m',16,-52,38,-70,38,-34,17,-32],
+    ['s',-12,-80,12,-80,17,-62,8,-50,-8,-50,-17,-62],['l',-9,-82,9,-82,12,-68,-12,-68],
+    ['m',-8,-48,8,-48,12,-32,-12,-32],
+    ['g',-49,-30,49,-30,44,-19,-45,-19],
+    ['e',35,-45,56,-41,54,-25,35,-23],['c',46,-43,56,-41,55,-31,44,-32],
+  ], detail(def) {
+    circ(48, -36, 2.6, INK); circ(48.9, -36.9, 1, '#ffffff');
+    X.beginPath(); X.arc(47, -30, 5, 0.4, 1.7); X.strokeStyle = def.dark; X.lineWidth = 1.8; X.stroke();
+  } },
   kabuto: { parts: [
-    ['k', -29, -26, -35, 0, -27, 0, -19, -24], ['k', -3, -24, -1, 0, 7, 0, 5, -24], ['k', 23, -26, 31, 0, 37, 0, 29, -24],
-    ['c', -41, -73, 24, -79, 43, -52, 34, -25, -29, -23, -45, -46], ['l', -41, -73, 24, -79, 31, -57, -35, -55],
-    ['d', -29, -23, 34, -25, 30, -34, -25, -33],
-    ['d', 23, -65, 45, -59, 43, -35, 23, -31],
-    ['a', 29, -61, 43, -97, 53, -99, 45, -57], ['a', 43, -97, 61, -105, 52, -87],
-    ['a', 17, -71, 29, -89, 35, -65],
-  ], detail(def) { circ(35, -48, 2.6, INK); line(0, -78, -2, -34, def.dark, 2); } },
+    ['k',-29,-26,-36,0,-27,0,-19,-24],['k',-3,-24,-1,0,7,0,5,-24],['k',23,-26,31,0,38,0,29,-24],
+    ['c',-41,-74,24,-80,43,-52,34,-25,-29,-23,-45,-46],
+    ['s',-38,-70,-2,-74,-4,-30,-28,-28,-40,-44],['l',-2,-74,24,-78,34,-54,26,-32,-4,-30],
+    ['l',-35,-68,-8,-71,-9,-58,-34,-56],
+    ['d',-29,-23,34,-25,30,-34,-25,-33],
+    ['d',23,-65,45,-59,43,-35,23,-31],
+    ['g',29,-61,43,-98,54,-100,46,-57],['g',43,-98,62,-106,53,-88],
+    ['g',17,-71,29,-90,36,-65],
+  ], detail(def) {
+    circ(35, -48, 2.8, INK); circ(35.9, -48.9, 1, '#ffffff');
+    line(0, -78, -2, -34, def.dark, 2.6); line(38, -90, 48, -99, alpha(GOLD, 0.65), 2);
+  } },
   moriko: { parts: [
-    ['d', -37, -71, -51, -39, -39, -17, -28, -39], ['d', 37, -71, 51, -39, 39, -17, 28, -39],
-    ['c', -35, -79, 0, -91, 35, -79, 41, -33, 24, -13, -25, -13, -41, -33],
-    ['l', -23, -85, 23, -85, 25, -57, -25, -57], ['p', -21, -57, 21, -57, 25, -15, -25, -15],
-    ['d', -25, -85, -31, -103, -12, -89], ['d', 25, -85, 31, -103, 12, -89],
-    ['a', -8, -16, 0, -8, 8, -16, 4, 0, -4, 0],
+    ['s',-37,-71,-52,-39,-39,-17,-28,-39],['s',37,-71,52,-39,39,-17,28,-39],
+    ['l',-40,-60,-47,-40,-38,-24,-31,-42],['l',40,-60,47,-40,38,-24,31,-42],
+    ['c',-35,-79,0,-92,35,-79,41,-33,24,-13,-25,-13,-41,-33],
+    ['l',-23,-85,23,-85,25,-57,-25,-57],['e',-21,-57,21,-57,25,-15,-25,-15],
+    ['e',-20,-88,20,-88,22,-62,-22,-62],['s',-22,-88,22,-88,14,-74,-14,-74],
+    ['d',-25,-85,-32,-104,-12,-89],['d',25,-85,32,-104,12,-89],
+    ['g',-8,-16,0,-8,8,-16,4,0,-4,0],
   ], detail(def) {
     circ(-11, -73, 7.5, '#ffffff'); circ(11, -73, 7.5, '#ffffff');
     circ(-11, -73, 3.6, INK); circ(11, -73, 3.6, INK);
-    poly([-3, -64, 3, -64, 0, -58], def.accent);
+    circ(-12.4, -74.4, 1.4, '#ffffff'); circ(9.6, -74.4, 1.4, '#ffffff');
+    poly([-3, -64, 3, -64, 0, -58], GOLD);
   } },
   ryu: { parts: [
-    ['a', -49, -31, -66, -46, -53, -15], ['d', -47, -53, -22, -59, -20, -29, -45, -27],
-    ['c', -25, -73, -2, -81, 0, -49, -23, -45], ['l', -3, -85, 24, -89, 29, -57, 1, -53],
-    ['p', -20, -44, 0, -48, -1, -36, -19, -34], ['p', 3, -52, 26, -56, 25, -44, 4, -42],
-    ['d', -9, -48, -5, -23, 2, -23, 0, -46], ['d', 17, -56, 23, -31, 29, -31, 25, -54],
-    ['c', 21, -89, 42, -93, 47, -76, 28, -67, 19, -75], ['p', 39, -85, 57, -79, 41, -69],
-    ['a', 25, -91, 19, -107, 32, -95], ['a', -14, -79, -20, -93, -6, -84], ['a', 8, -86, 4, -99, 16, -90],
-  ], detail(def) { circ(33, -82, 2.6, INK); line(44, -74, 56, -70, def.accent, 2); } },
+    ['g',-49,-31,-67,-47,-53,-14],['s',-47,-54,-22,-60,-20,-29,-45,-27],
+    ['c',-25,-74,-2,-82,0,-49,-23,-45],['e',-20,-44,0,-48,-1,-36,-19,-34],
+    ['l',-3,-86,24,-90,29,-57,1,-53],['e',3,-52,26,-56,25,-44,4,-42],
+    ['d',-9,-48,-5,-23,2,-23,0,-46],['d',17,-56,23,-31,29,-31,25,-54],
+    ['g',-6,-25,2,-25,-1,-19],['g',22,-33,30,-33,27,-27],
+    ['s',21,-90,14,-78,20,-70],['c',21,-90,42,-94,47,-76,28,-67,19,-75],
+    ['e',39,-86,58,-80,41,-69],['s',28,-67,44,-70,40,-62,26,-62],
+    ['g',25,-92,19,-108,32,-96],['g',-14,-80,-20,-94,-6,-85],['g',8,-87,4,-100,16,-91],
+  ], detail(def) {
+    circ(33, -83, 2.8, INK); circ(33.9, -83.9, 1, '#ffffff'); circ(49, -80, 1.5, INK);
+    line(46, -74, 61, -70, def.accent, 2.2); line(44, -69, 58, -62, def.accent, 1.7);
+  } },
 };
 
-// pose-aware figure: draws one fighter in design space at the current origin,
-// facing +x. pose = {state, stateT, move, flashT, parryT, t}
+// pose-aware figure, facing +x. pose = {state, stateT, move, flashT, parryT, t}
 function figure(def, pattern, pose) {
   const art = ART[def.id];
   if (!art) return;
+  const P = PAL[def.id];
+  if (P) def = { ...def, color: P[0], dark: P[1] };
   const st = pose.state || 'idle';
   X.save();
   if (st === 'crouch' || st === 'block') { X.translate(0, 2); X.scale(1.04, 0.9); }
@@ -334,7 +394,6 @@ function figure(def, pattern, pose) {
   if (st === 'attack') { X.rotate(0.05); X.translate(5, 0); }
   if (st === 'win') X.translate(0, -2 - Math.sin((pose.t || 0) * 0.12) * 1.6);
   if (st === 'walk') X.translate(0, Math.abs(Math.sin(pose.walkPhase || 0)) * -1.6);
-  // body facets
   for (const part of art.parts) {
     const pts = part.slice(1);
     poly(pts, shadeOf(def, part[0]));
@@ -343,7 +402,24 @@ function figure(def, pattern, pose) {
     X.lineWidth = 1.25;
     X.stroke();
   }
-  // paper pattern clipped into the silhouette
+  // interior fold seams: two crease strokes per major facet, centroid to corners
+  for (const part of art.parts) {
+    const pts = part.slice(1);
+    const n = pts.length / 2;
+    let cx = 0, cy = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < pts.length; i += 2) {
+      cx += pts[i]; cy += pts[i + 1];
+      x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]);
+      y0 = Math.min(y0, pts[i + 1]); y1 = Math.max(y1, pts[i + 1]);
+    }
+    cx /= n; cy /= n;
+    if (x1 - x0 < 26 || y1 - y0 < 26) continue;
+    const far = [];
+    for (let i = 0; i < pts.length; i += 2) far.push([(pts[i] - cx) ** 2 + (pts[i + 1] - cy) ** 2, i]);
+    far.sort((a, b) => b[0] - a[0]);
+    line(cx, cy, pts[far[0][1]], pts[far[0][1] + 1], alpha(def.dark, 0.38), 1.15);
+    if (far.length > 1) line(cx, cy, pts[far[1][1]], pts[far[1][1] + 1], alpha(def.dark, 0.28), 1);
+  }
   if (pattern > 0) {
     X.save();
     X.beginPath();
@@ -358,7 +434,6 @@ function figure(def, pattern, pose) {
     X.restore();
   }
   art.detail(def);
-  // strike limb while attacking
   if (st === 'attack' && pose.move) {
     const m = pose.move.def;
     const t = pose.stateT || 0;
@@ -373,20 +448,17 @@ function figure(def, pattern, pose) {
     }
   }
   X.restore();
-  // the paper fan, held in front while blocking
   if (st === 'block' || st === 'blockstun') drawFan(def, pose);
 }
 function drawFan(def, pose) {
-  // the figure transform scales x and y unequally, which would stretch the
-  // fan into a sail — undo it and draw the fan round, in body pixels
+  // undo the unequal figure scale so the fan stays round, in body pixels
   const ux = def.width / 100, uy = def.height / 100;
   const px = 60 * ux, py = -60 * uy;
   const R = def.height * (pose.state === 'blockstun' ? 0.37 : 0.40);
   X.save();
   X.translate(px, py);
   X.scale(1 / ux, 1 / uy);
-  // angled toward the incoming strike, held out to the front side of the body
-  // so the blocker's own figure stays visible beside the fan
+
   X.rotate(pose.state === 'blockstun' ? 0.30 : 0.38);
   const blades = 11, a0 = -2.92, a1 = -0.24;
   for (let i = 0; i < blades; i += 1) {
@@ -429,7 +501,7 @@ function paperBall(def, x, y, s) {
   poly([-38, -2, -26, -8, -28, 4], mix(def.paper, def.dark, 0.2));
   X.restore();
 }
-// world-space fighter: shadow, reflection handled by caller, body + fan
+// world-space fighter (reflection is the caller's job)
 export function drawFighter(f, t, refl = false) {
   const def = f.def;
   if (refl) {
@@ -444,7 +516,11 @@ export function drawFighter(f, t, refl = false) {
   X.save();
   X.translate(f.x, ARENA.groundY + 10);
   X.beginPath();
-  X.ellipse(0, 0, def.width * 0.58, 8, 0, 0, Math.PI * 2);
+  X.ellipse(0, 0, def.width * 0.74, 11, 0, 0, Math.PI * 2);
+  X.fillStyle = 'rgba(0,0,0,0.15)';
+  X.fill();
+  X.beginPath();
+  X.ellipse(0, 0, def.width * 0.5, 7, 0, 0, Math.PI * 2);
   X.fillStyle = 'rgba(0,0,0,0.30)';
   X.fill();
   X.restore();
@@ -464,7 +540,7 @@ export function drawFigureAt(def, pattern, x, y, heightPx, facing = 1, pose = {}
 }
 export function drawBallAt(def, x, y, s) { paperBall(def, x, y, s); }
 
-// effects drawing
+
 function drawProjectile(pr) {
   X.save();
   X.translate(pr.x, pr.y);
@@ -494,7 +570,7 @@ function starPts(cx, cy, r, rot) {
   }
   return pts;
 }
-// eight long spikes, for the layered impact burst
+
 function burstPts(cx, cy, r, rot) {
   const pts = [];
   for (let i = 0; i < 16; i += 1) {
@@ -505,9 +581,7 @@ function burstPts(cx, cy, r, rot) {
   return pts;
 }
 function drawParticles(fx) {
-  // hero burst: a tight cluster of star particles also gets ONE large layered
-  // star at its centroid, so a contact reads as a single signature burst
-  // instead of a ring of small stars (the small stars shrink to satellites)
+  // hero burst: a tight star cluster also gets one big layered burst at its centroid
   const stars = fx.particles.filter((p) => p.kind === 'star');
   let hero = null;
   if (stars.length >= 5) {
@@ -571,7 +645,7 @@ function drawParticles(fx) {
   }
 }
 
-// stage painting
+
 const STAGE_STYLE = {
   night: { wall: ['#c8ad76', '#a5854f'], desk: ['#a87e4f', '#77562f'], tint: 'rgba(255,186,92,0.06)' },
   window: { wall: ['#bcc7ba', '#94a58e'], desk: ['#a87e4f', '#77562f'], tint: 'rgba(190,220,255,0.05)' },
@@ -647,7 +721,7 @@ function cupP(x, y) {
   line(x - 6, y - 24, x - 12, y - 58, '#c9a227', 3.4); line(x + 1, y - 25, x + 2, y - 62, '#a03d4a', 3.4); line(x + 7, y - 24, x + 14, y - 54, '#4a7a5b', 3.4);
 }
 function luxe(t, gloss) {
-  // twin spotlight cones + drifting dust + desk gloss pools
+
   for (const cx of [305, 975]) {
     const g = X.createLinearGradient(0, -20, 0, 620);
     g.addColorStop(0, 'rgba(255,242,205,0.17)'); g.addColorStop(1, 'rgba(255,242,205,0.02)');
@@ -754,7 +828,7 @@ function drawStage(id, t) {
 
 // fight view
 function camMap(cam, wx, wy) {
-  return [(wx - cam.cx) * cam.scale + 640, (wy - ARENA.groundY) * cam.scale + 532];
+  return [(wx - cam.cx) * cam.scale + 640, (wy - ARENA.groundY) * cam.scale + 604];
 }
 function drawRuler(gy, alphaV) {
   const y0 = gy + 26;
@@ -793,59 +867,66 @@ function starShape(cx, cy, r, fill) {
   }
   poly(pts, fill);
 }
-function hpBar(f, x, w, mirror) {
+function hpBar(f, x, y, w, mirror) {
   const frac = Math.max(0, f.hp / f.maxHp);
   const ghost = Math.max(frac, Math.min(1, (f._ghost ?? f.hp) / f.maxHp));
-  rrect(x, 79, w, 24, 5, 'rgba(8,10,16,0.9)', 'rgba(20,14,6,0.9)', 2);
+  rrect(x, y, w, 30, 6, 'rgba(10,14,26,0.92)', 'rgba(20,14,6,0.9)', 2);
   X.save();
-  rrect(x + 2, 81, w - 4, 20, 4, 'rgba(0,0,0,0)');
+  rrect(x + 3, y + 3, w - 6, 24, 4, 'rgba(0,0,0,0)');
   X.clip();
   const gx = mirror ? x + w - w * ghost : x;
-  rect(gx, 81, w * ghost, 20, '#ffe9a8');
+  rect(gx, y + 3, w * ghost, 24, '#ffe9a8');
   const hx2 = mirror ? x + w - w * frac : x;
-  const g = X.createLinearGradient(0, 81, 0, 101);
+  const g = X.createLinearGradient(0, y + 3, 0, y + 27);
   if (mirror) { g.addColorStop(0, '#7db1ff'); g.addColorStop(1, '#2f5fd0'); }
   else { g.addColorStop(0, '#ff8a5c'); g.addColorStop(1, '#d93a26'); }
-  X.fillStyle = g; X.fillRect(hx2, 81, w * frac, 20);
+  X.fillStyle = g; X.fillRect(hx2, y + 3, w * frac, 24);
   X.fillStyle = 'rgba(0,0,0,0.22)';
-  for (let i = 1; i < 10; i += 1) X.fillRect(x + (w * i) / 10, 81, 1.6, 20);
+  for (let i = 1; i < 10; i += 1) X.fillRect(x + (w * i) / 10, y + 3, 1.6, 24);
   X.restore();
-  // jagged white notch where fresh damage meets the ghost bar
+  rect(mirror ? x + 1 : x + w - 7, y + 3, 6, 24, GOLD);
   if (ghost > frac + 0.01) {
     const bx = mirror ? x + w - w * frac : x + w * frac;
     X.beginPath();
-    X.moveTo(bx, 81);
-    for (let yy = 81; yy < 101; yy += 5) X.lineTo(bx + ((yy / 5) % 2 ? -3.5 : 3.5), Math.min(101, yy + 5));
+    X.moveTo(bx, y + 3);
+    for (let yy = y + 3; yy < y + 27; yy += 6) X.lineTo(bx + ((yy / 6) % 2 ? -3.5 : 3.5), Math.min(y + 27, yy + 6));
     X.strokeStyle = '#ffffff'; X.lineWidth = 2.4; X.stroke();
   }
 }
-function creaseRow(f, x, mirror) {
-  const n = Math.max(0, Math.min(7, Math.ceil((f.crease / MATCH.creaseMax) * 7)));
-  txt('CREASE', mirror ? x + 8 : x, 118, 11, 'rgba(255,246,218,0.78)', 'left');
-  for (let i = 0; i < 7; i += 1) {
-    const slot = mirror ? 6 - i : i;
-    const px = mirror ? x - 30 - slot * 25 : x + 52 + slot * 25;
-    const lit = mirror ? slot >= 7 - n : slot < n;
-    rrect(px, 110, 20, 13, 1.5, lit ? '#ffffff' : 'rgba(255,255,255,0.16)', 'rgba(0,0,0,0.35)', 1);
-    if (lit) poly([px + 4, 120, px + 10, 113, px + 16, 120], 'rgba(90,60,10,0.5)');
-  }
-  txt(`${n} OF 7`, mirror ? x - 215 : x + 235, 118, 12, 'rgba(255,246,218,0.8)', mirror ? 'right' : 'left');
-}
-function hudPlate(g, f, side) {
+// floating fight HUD: portrait, tabs, segmented bar, crease squares, stars
+function hudFloat(g, f, side) {
   const left = side === 1;
-  const px = left ? 8 : 706;
-  rrect(px, 6, 566, 130, 12, 'rgba(15,20,36,0.88)', 'rgba(255,246,218,0.25)', 1.5);
-  const chipX = left ? 22 : 1206;
-  rrect(chipX, 20, 52, 52, 9, f.def.dark, f.def.color, 2.5);
-  drawFigureAt(f.def, f.pattern || 0, chipX + 26, 70, 42, left ? 1 : -1);
-  txt(f.def.name, left ? 86 : 1194, 34, 25, CREAM, left ? 'left' : 'right', FONTX);
-  txt(`${f.def.arch} · ${f.def.gsm} GSM`, left ? 86 : 1194, 60, 12, 'rgba(255,230,170,0.85)', left ? 'left' : 'right');
-  hpBar(f, left ? 108 : 714, 458, !left);
-  creaseRow(f, left ? 108 : 1172, !left);
-  // round stars beside the timer
+  const d = f.def;
+  const px = left ? 12 : 1152;
+  rrect(px, 8, 116, 116, 10, d.dark, d.color, 2.5);
+  drawFigureAt(d, f.pattern || 0, px + 58, 118, 94, left ? 1 : -1);
+  const sideLabel = g.training && side === 2 ? 'TRAINING DUMMY' : `PLAYER ${side}`;
+  X.font = FONTX(21);
+  const nw = Math.max(104, X.measureText(d.name).width + 26);
+  X.font = FONT(15);
+  const sw = X.measureText(sideLabel).width + 24;
+  if (left) {
+    rrect(140, 28, nw, 42, 6, CREAM);
+    txt(d.name, 140 + nw / 2, 50, 21, INK, 'center', FONTX);
+    rrect(146 + nw, 28, sw, 42, 6, 'rgba(13,17,30,0.92)');
+    txt(sideLabel, 146 + nw + sw / 2, 50, 15, CREAM, 'center', FONTX);
+  } else {
+    rrect(1140 - nw, 28, nw, 42, 6, CREAM);
+    txt(d.name, 1140 - nw / 2, 50, 21, INK, 'center', FONTX);
+    rrect(1134 - nw - sw, 28, sw, 42, 6, 'rgba(13,17,30,0.92)');
+    txt(sideLabel, 1134 - nw - sw / 2, 50, 15, CREAM, 'center', FONTX);
+  }
+  hpBar(f, left ? 140 : 704, 82, 436, !left);
+  const n = Math.max(0, Math.min(7, Math.ceil((f.crease / MATCH.creaseMax) * 7)));
+  for (let i = 0; i < 7; i += 1) {
+    const sx = left ? 140 + i * 29 : 1117 - i * 29;
+    rrect(sx, 122, 23, 23, 2, i < n ? '#ffffff' : 'rgba(255,255,255,0.16)', 'rgba(0,0,0,0.4)', 1.2);
+    if (i < n) poly([sx + 5, 138, sx + 11.5, 129, sx + 18, 138], 'rgba(90,60,10,0.5)');
+  }
+  txt(`CREASE ${n} OF 7 · ${d.arch} · ${d.gsm} GSM`, left ? 140 : 1140, 163, 11.5, 'rgba(255,246,218,0.85)', left ? 'left' : 'right');
   for (let i = 0; i < MATCH.roundsToWin; i += 1) {
-    const sx = left ? 548 + i * 26 : 706 - i * 26;
-    starShape(sx, 24, 10, i < f.roundsWon ? GOLD : 'rgba(160,170,190,0.4)');
+    const sx = left ? 512 - i * 34 : 768 + i * 34;
+    starShape(sx, 149, 11, i < f.roundsWon ? GOLD : 'rgba(160,170,190,0.4)');
   }
 }
 function foldMeter(g, f, side, t) {
@@ -854,23 +935,23 @@ function foldMeter(g, f, side, t) {
   const frac = Math.max(0, Math.min(1, f.meter / MATCH.maxMeter));
   if (frac >= 1) {
     const pulse = 0.72 + 0.28 * Math.sin(t * 0.16);
-    txt(left ? 'MASTER FOLD READY — J' : 'MASTER FOLD READY — SHIFT', left ? x : x + w, 654, 16, alpha(GOLD, pulse), left ? 'left' : 'right', FONTX);
+    txt(left ? 'MASTER FOLD READY — J' : 'MASTER FOLD READY — SHIFT', left ? x : x + w, 686, 16, alpha(GOLD, pulse), left ? 'left' : 'right', FONTX);
   }
-  rrect(x - 6, 666, w + 12, 30, 5, 'rgba(8,8,12,0.92)');
+  rrect(x - 6, 698, w + 12, 30, 5, 'rgba(8,8,12,0.92)');
   const segW = (w - 24) / 4;
   const g2 = X.createLinearGradient(x, 0, x + w, 0);
   g2.addColorStop(0, '#fdf6ec'); g2.addColorStop(1, GOLD);
   for (let i = 0; i < 4; i += 1) {
     const sx = x + i * (segW + 8);
-    poly([sx + 6, 690, sx, 672, sx + segW, 672, sx + segW + 6, 690], 'rgba(255,255,255,0.14)');
+    poly([sx + 6, 722, sx, 704, sx + segW, 704, sx + segW + 6, 722], 'rgba(255,255,255,0.14)');
     const ff = Math.max(0, Math.min(1, frac * 4 - i));
     if (ff > 0) {
       X.fillStyle = g2;
-      if (left) poly([sx + 6, 690, sx, 672, sx + segW * ff, 672, sx + segW * ff + 6, 690], g2);
-      else poly([sx + segW + 6, 690, sx + segW, 672, sx + segW * (1 - ff), 672, sx + segW * (1 - ff) + 6, 690], g2);
+      if (left) poly([sx + 6, 722, sx, 704, sx + segW * ff, 704, sx + segW * ff + 6, 722], g2);
+      else poly([sx + segW + 6, 722, sx + segW, 704, sx + segW * (1 - ff), 704, sx + segW * (1 - ff) + 6, 722], g2);
     }
   }
-  txt('FOLD', left ? x : x + w, 710, 12, 'rgba(255,255,255,0.8)', left ? 'left' : 'right', FONTX);
+  txt('FOLD', left ? x : x + w, 742, 12, 'rgba(255,255,255,0.8)', left ? 'left' : 'right', FONTX);
 }
 function drawFloaters(fx, cam) {
   for (const fl of fx.floaters) {
@@ -886,28 +967,26 @@ function drawFloaters(fx, cam) {
       rrect(-w / 2, -16, w, 32, 7, fl.bg || 'rgba(10,13,20,0.94)', fl.color, 2);
       txt(fl.text, 0, 1, 15, '#ffffff', 'center', FONTX);
     } else {
-      bigTxt(fl.text, 0, 0, fl.big ? 58 : 30, fl.color);
+      bigTxt(fl.text, 0, 0, fl.huge ? 96 : fl.big ? 58 : 30, fl.color);
     }
     X.restore();
   }
   X.globalAlpha = 1;
 }
-// the three analyst strips under a staged combo shot: the read, the combo's
-// per-hit damage, the frame maths — all values staged from real move data
+// analyst strips under a staged combo: read / per-hit damage / frame maths
 function drawComboStrips(ci) {
   const titles = [ci.readTitle, ci.comboTitle, ci.frameTitle];
   const lines = [ci.readLines, ci.comboLines, ci.frameLines];
   const cols = ['#ff7a4d', GOLD, '#7db1ff'];
   for (let i = 0; i < 3; i += 1) {
     const x = 10 + i * 422;
-    rrect(x, 628, 414, 80, 9, 'rgba(10,13,20,0.95)', 'rgba(255,246,218,0.35)', 1.5);
-    rect(x, 628, 414, 5, cols[i]);
-    txt(titles[i], x + 16, 652, 13.5, cols[i], 'left', FONTX);
-    lines[i].forEach((l, j) => txt(l, x + 16, 674 + j * 20, 12.5, '#ffffff', 'left'));
+    rrect(x, 684, 414, 68, 9, 'rgba(10,13,20,0.95)', 'rgba(255,246,218,0.35)', 1.5);
+    rect(x, 684, 414, 5, cols[i]);
+    txt(titles[i], x + 16, 706, 13.5, cols[i], 'left', FONTX);
+    lines[i].forEach((l, j) => txt(l, x + 16, 727 + j * 18, 12.5, '#ffffff', 'left'));
   }
 }
-// training room overlay: hit/hurt boxes, the frame bar, the press log and a
-// live frame-data readout for the player's current (or last) move
+// training overlay: boxes, frame bar, press log, frame-data readout
 function drawTraining(g) {
   const cam = g.cam || { cx: 640, scale: 1 };
   const box = (b, col, lw) => {
@@ -924,31 +1003,33 @@ function drawTraining(g) {
   }
   const mv = g.trainMove || g.p1.def.light;
   const adv = advOnBlock(mv);
-  // frame-data readout, top centre
-  rrect(344, 142, 592, 62, 9, 'rgba(9,12,20,0.92)', 'rgba(255,217,74,0.4)', 1.4);
-  txt(`FRAME DATA: ${mv.name.toUpperCase()} · REACH ${mv.reachCm} CM`, 640, 160, 14.5, GOLD, 'center', FONTX);
-  txt(`STARTUP ${mv.startup} · ACTIVE ${mv.active} · RECOVERY ${mv.recovery}`, 640, 180, 13.5, '#ffffff');
-  txt(mv.kind === 'throw' ? 'UNBLOCKABLE — A THROW BEATS THE FAN' : `${fmtAdv(adv)} ON BLOCK${adv <= -5 ? ' · PUNISHABLE' : ''}`, 640, 196, 11.5, mv.kind === 'throw' ? GOLD : adv <= -5 ? '#ff8a7a' : '#8ff0b3');
-  // frame bar, top right: green startup, red active, blue recovery
+
+  bigTxt('TRAINING ROOM, HIT BOXES ON', 640, 208, 43, '#ffffff');
+  rrect(344, 262, 592, 62, 9, 'rgba(9,12,20,0.92)', 'rgba(255,217,74,0.4)', 1.4);
+  txt(`FRAME DATA: ${mv.name.toUpperCase()} · REACH ${mv.reachCm} CM`, 640, 280, 14.5, GOLD, 'center', FONTX);
+  txt(`STARTUP ${mv.startup} · ACTIVE ${mv.active} · RECOVERY ${mv.recovery}`, 640, 300, 13.5, '#ffffff');
+  const advLine = mv.kind === 'throw' ? 'UNBLOCKABLE — A THROW BEATS THE FAN' : `${fmtAdv(adv)} ON BLOCK${adv <= -5 ? ' · PUNISHABLE' : ''}`;
+  txt(advLine, 640, 316, 11.5, mv.kind === 'throw' ? GOLD : adv <= -5 ? '#ff8a7a' : '#8ff0b3');
+
   const total = mv.startup + mv.active + mv.recovery;
-  rrect(948, 142, 324, 62, 9, 'rgba(9,12,20,0.92)', 'rgba(255,246,218,0.3)', 1.4);
-  txt(`FRAME BAR — ${mv.name.toUpperCase()}`, 962, 158, 11.5, '#ffffff', 'left', FONTX);
+  rrect(948, 262, 324, 62, 9, 'rgba(9,12,20,0.92)', 'rgba(255,246,218,0.3)', 1.4);
+  txt(`FRAME BAR — ${mv.name.toUpperCase()}`, 962, 278, 11.5, '#ffffff', 'left', FONTX);
   const bx = 962, bw = 296, seg = [[mv.startup, '#57e389'], [mv.active, '#ff5a3c'], [mv.recovery, '#5a8fff']];
   let cxp = bx;
-  for (const [n, col] of seg) { const w = (bw * n) / total; rect(cxp, 168, Math.max(1.5, w - 1), 15, col); cxp += w; }
+  for (const [n, col] of seg) { const w = (bw * n) / total; rect(cxp, 288, Math.max(1.5, w - 1), 15, col); cxp += w; }
   if (g.p1.state === 'attack' && g.p1.move && g.p1.move.def === mv) {
     const mx = bx + (bw * Math.min(total, g.p1.stateT)) / total;
-    line(mx, 164, mx, 187, '#ffffff', 2.4);
+    line(mx, 284, mx, 307, '#ffffff', 2.4);
   }
-  txt('START-UP', bx, 195, 9, 'rgba(255,255,255,0.65)', 'left');
-  txt('ACTIVE', bx + (bw * mv.startup) / total, 195, 9, 'rgba(255,255,255,0.65)', 'left');
-  txt('RECOVERY', bx + bw, 195, 9, 'rgba(255,255,255,0.65)', 'right');
-  // last presses, left column
-  rrect(8, 142, 196, 300, 9, 'rgba(9,12,20,0.92)', 'rgba(255,246,218,0.3)', 1.4);
-  txt('LAST 8 PRESSES', 22, 162, 12.5, GOLD, 'left', FONTX);
+  txt('START-UP', bx, 315, 9, 'rgba(255,255,255,0.65)', 'left');
+  txt('ACTIVE', bx + (bw * mv.startup) / total, 315, 9, 'rgba(255,255,255,0.65)', 'left');
+  txt('RECOVERY', bx + bw, 315, 9, 'rgba(255,255,255,0.65)', 'right');
+
+  rrect(8, 262, 196, 300, 9, 'rgba(9,12,20,0.92)', 'rgba(255,246,218,0.3)', 1.4);
+  txt('LAST 8 PRESSES', 22, 282, 12.5, GOLD, 'left', FONTX);
   for (let i = 0; i < 8; i += 1) {
     const e = g.pressLog[g.pressLog.length - 1 - i];
-    const y = 190 + i * 30;
+    const y = 310 + i * 30;
     if (e) {
       txt(e.label, 22, y, 14, '#ffffff', 'left', FONTX);
       txt(`${g.frame - e.frame}F`, 190, y, 12, 'rgba(255,255,255,0.6)', 'right');
@@ -956,13 +1037,13 @@ function drawTraining(g) {
       txt('—', 22, y, 14, 'rgba(255,255,255,0.3)', 'left');
     }
   }
-  txt('ESC — LEAVE TRAINING', 22, 428, 10.5, 'rgba(255,255,255,0.55)', 'left');
-  // box legend along the bottom
+  txt('ESC — LEAVE TRAINING', 22, 548, 10.5, 'rgba(255,255,255,0.55)', 'left');
+
   const leg = [['rgba(87,227,137,0.9)', 'HURT BOX'], ['rgba(255,64,40,0.95)', 'HIT BOX'], ['rgba(196,132,255,0.95)', 'THROW REACH']];
   let lx = 470;
   for (const [col, label] of leg) {
-    rect(lx, 700, 13, 13, col);
-    txt(label, lx + 20, 707, 11, 'rgba(255,255,255,0.85)', 'left');
+    rect(lx, 745, 13, 13, col);
+    txt(label, lx + 20, 752, 11, 'rgba(255,255,255,0.85)', 'left');
     lx += 20 + X.measureText(label).width + 34;
   }
 }
@@ -989,11 +1070,11 @@ function drawFight(g) {
   const shX = g.fx && g.fx.shake ? (Math.random() - 0.5) * 2 * g.fx.shake : 0;
   const shY = g.fx && g.fx.shake ? (Math.random() - 0.5) * 2 * g.fx.shake : 0;
   X.save();
-  X.translate(640 - cam.cx * cam.scale + shX, 532 - ARENA.groundY * cam.scale + shY);
+  X.translate(640 - cam.cx * cam.scale + shX, 604 - ARENA.groundY * cam.scale + shY);
   X.scale(cam.scale, cam.scale);
   drawStage(g.stage, t);
   if (g.p1 && g.p2) {
-    // glossy reflections, mirrored under the desk edge (axis 648, squash 0.5)
+
     X.save();
     X.beginPath(); X.rect(-240, 644, 1760, 96); X.clip();
     X.translate(0, 972); X.scale(1, -0.5);
@@ -1008,10 +1089,11 @@ function drawFight(g) {
     drawParticles(g.fx);
   }
   X.restore();
-  // vignette
-  const vg = X.createRadialGradient(640, 360, 330, 640, 360, 760);
+
+  const vg = X.createRadialGradient(640, 400, 370, 640, 400, 840);
   vg.addColorStop(0, 'rgba(43,26,8,0)'); vg.addColorStop(1, 'rgba(43,26,8,0.22)');
-  X.fillStyle = vg; X.fillRect(0, 0, 1280, 720);
+  X.fillStyle = vg; X.fillRect(0, -40, 1280, 840);
+  if (g.training) rect(0, -40, 1280, 840, 'rgba(14,16,52,0.42)');
   if (g.p1 && g.p2) {
     if (g.fx.reachMark) {
       const rm = g.fx.reachMark;
@@ -1019,27 +1101,27 @@ function drawFight(g) {
       const [bx] = camMap(cam, rm.x1, 0);
       X.save();
       X.globalAlpha = Math.max(0, rm.life / rm.max) * 0.95;
-      rect(Math.min(ax, bx), 532 + 26 + 26, Math.abs(bx - ax), 7, rm.color);
+      rect(Math.min(ax, bx), 604 + 26 + 26, Math.abs(bx - ax), 7, rm.color);
       X.restore();
     }
-    drawRuler(532, 1);
-    if (g.fx.captions.length) drawCaption(g.fx.captions[0], 532);
+    drawRuler(604, 1);
+    if (g.fx.captions.length) drawCaption(g.fx.captions[0], 604);
     if (!g.comboInfo) txt('PAPER CLASH', 640, 658, 26, 'rgba(0,0,0,0.16)', 'center', FONTX);
     drawFloaters(g.fx, cam);
-    hudPlate(g, g.p1, 1);
-    hudPlate(g, g.p2, 2);
-    // timer + round label
-    rrect(586, 24, 108, 76, 10, CREAM, '#241a0e', 3.5);
-    circ(640, 26, 4.5, '#e84a5f');
-    txt(g.training ? '∞' : `${Math.max(0, Math.ceil(g.timerFrames / 60))}`, 640, 64, 40, INK, 'center', FONTX);
-    rrect(562, 110, 156, 24, 6, CREAM, '#241a0e', 2);
-    txt(g.training ? 'TRAINING' : `ROUND ${g.round} OF 3`, 640, 122, 13, INK, 'center', FONTX);
+    hudFloat(g, g.p1, 1);
+    hudFloat(g, g.p2, 2);
+
+    rrect(576, 16, 128, 104, 12, CREAM, '#241a0e', 3.5);
+    circ(640, 19, 5, '#e84a5f');
+    txt(g.training ? '∞' : `${Math.max(0, Math.ceil(g.timerFrames / 60))}`, 640, 70, 46, INK, 'center', FONTX);
+    rrect(552, 132, 176, 32, 7, CREAM, '#241a0e', 2);
+    txt(g.training ? 'TRAINING' : `ROUND ${g.round} OF 3`, 640, 149, 14.5, INK, 'center', FONTX);
     if (g.ladder && g.ladder.active) {
       const s = `★ TITLE LADDER — RUNG ${g.ladder.rung} OF 9`;
       X.font = FONT(14);
       const w = X.measureText(s).width + 36;
-      rrect(640 - w / 2, 136, w, 27, 13, 'rgba(9,12,20,0.85)', 'rgba(255,217,74,0.4)', 1.2);
-      txt(s, 640, 150, 14, GOLD);
+      rrect(640 - w / 2, 172, w, 27, 13, 'rgba(9,12,20,0.85)', 'rgba(255,217,74,0.4)', 1.2);
+      txt(s, 640, 186, 14, GOLD);
     }
     for (const [f, side] of [[g.p1, 1], [g.p2, 2]]) {
       if (f.combo >= 2 && f.comboTimer > 0) {
@@ -1053,7 +1135,7 @@ function drawFight(g) {
     }
     if (g.comboInfo) drawComboStrips(g.comboInfo);
     if (g.training) drawTraining(g);
-    // phase banners
+
     if (g.phase === 'intro') {
       if (g.trial) {
         bigTxt(`TRIAL T${g.trial.typeIdx + 1}`, 640, 322, 84, GOLD);
@@ -1070,7 +1152,7 @@ function drawFight(g) {
     if (g.trial) drawTrialPanel(g);
   }
   if (g.paused) {
-    rect(0, 0, 1280, 720, 'rgba(5,7,14,0.66)');
+    rect(0, -40, 1280, 840, 'rgba(5,7,14,0.66)');
     bigTxt('PAUSED', 640, 292, 62, '#ffffff');
     UI.pauseBtns.forEach((b, i) => button(b, i === 0 ? 'RESUME' : 'QUIT TO TITLE', i === 0 ? 'Esc — back to the fight' : 'leave the match', g.hover === `pause:${b.id}`));
   }
@@ -1085,7 +1167,7 @@ function drawFight(g) {
 // menu screens
 function menuBg(g, dim) {
   drawStage(g.stage, g.frame || 0);
-  rect(0, 0, 1280, 720, `rgba(24,15,5,${dim})`);
+  rect(0, -40, 1280, 840, `rgba(24,15,5,${dim})`);
   drawRuler(612, 0.5);
   txt('PAPER CLASH', 640, 692, 22, 'rgba(0,0,0,0.18)', 'center', FONTX);
 }
@@ -1151,40 +1233,52 @@ function sidePanel(g, side) {
   const def = FIGHTERS[side === 1 ? g.sel.p1 : g.sel.p2];
   const pat = side === 1 ? g.pat.p1 : g.pat.p2;
   const sideCol = side === 1 ? '#ff5a5a' : '#5a8fff';
+  const focus = (g.sel.focus || 1) === side;
   const cx = p.x + p.w / 2;
-  rrect(p.x, p.y, p.w, p.h, 14, side === 1 ? 'rgba(122,30,26,0.95)' : 'rgba(28,50,108,0.95)', sideCol, 3);
-  rrect(p.x + 14, 84, 98, 24, 6, sideCol);
-  txt(`PLAYER ${side}`, p.x + 63, 97, 13, '#ffffff');
+  rrect(p.x, p.y, p.w, p.h, 14, side === 1 ? 'rgba(122,30,26,0.95)' : 'rgba(28,50,108,0.95)', focus ? GOLD : sideCol, focus ? 4 : 3);
+  rrect(p.x + 14, p.y + 10, 98, 24, 6, sideCol);
+  txt(`PLAYER ${side}`, p.x + 63, p.y + 27, 13, '#ffffff');
+  if (focus) txt('PICKING', p.x + p.w - 46, p.y + 27, 11, GOLD, 'center', FONTX);
   X.save();
-  X.beginPath(); X.arc(cx, 172, 66, 0, Math.PI * 2); X.clip();
-  circ(cx, 172, 66, def.dark);
-  drawFigureAt(def, pat, cx, 230, 128, side === 1 ? 1 : -1);
+  X.beginPath(); X.ellipse(cx, p.y + 252, 78, 10, 0, 0, Math.PI * 2); X.fillStyle = 'rgba(0,0,0,0.30)'; X.fill();
   X.restore();
-  X.beginPath(); X.arc(cx, 172, 66, 0, Math.PI * 2); X.strokeStyle = def.color; X.lineWidth = 2.4; X.stroke();
-  txt(def.name, cx, 264, 35, '#ffffff', 'center', FONTX);
-  rrect(cx - 95, 278, 190, 24, 6, 'rgba(0,0,0,0.35)');
-  txt(`${def.arch} · ${def.gsm} GSM`, cx, 291, 13, '#ffffff');
-  wrap(def.blurb, cx, 312, 13.5, 'rgba(255,255,255,0.88)', 322, 17);
-  txt(`RULE: ${def.ruleName}`, cx, 352, 15, GOLD);
-  txt(`PATTERN: ${PATTERNS[pat]}`, cx, 372, 13, 'rgba(255,255,255,0.85)');
+  drawFigureAt(def, pat, cx, p.y + 250, 198, side === 1 ? 1 : -1);
+  txt(def.name, cx, p.y + 282, 30, '#ffffff', 'center', FONTX);
+  rrect(cx - 95, p.y + 294, 190, 24, 6, 'rgba(0,0,0,0.35)');
+  txt(`${def.arch} · ${def.gsm} GSM`, cx, p.y + 307, 12.5, '#ffffff');
+  txt(`RULE: ${def.ruleName}`, cx, p.y + 340, 14.5, GOLD);
+  txt(`PATTERN: ${PATTERNS[pat]}`, cx, p.y + 362, 12.5, 'rgba(255,255,255,0.85)');
   const fr = statFracs(def);
+  rrect(p.x + 14, p.y + 380, p.w - 28, 56, 8, '#fdf3d8');
   ['REACH', 'SPEED', 'POWER'].forEach((lb, i) => {
-    const y = 392 + i * 22;
-    txt(lb, p.x + 18, y, 11, 'rgba(255,255,255,0.78)', 'left');
-    rrect(p.x + 82, y - 5, 262, 10, 3, 'rgba(0,0,0,0.3)');
-    rect(p.x + 82, y - 5, 262 * fr[i], 10, def.color);
+    const y = p.y + 397 + i * 18;
+    txt(lb, p.x + 26, y, 10.5, 'rgba(74,54,22,0.85)', 'left');
+    rrect(p.x + 84, y - 5, 168, 9, 3, 'rgba(0,0,0,0.18)');
+    rect(p.x + 84, y - 5, 168 * fr[i], 9, def.color);
   });
-  for (let i = 0; i < FIGHTERS.length; i += 1) {
-    const c = UI.cell(side, i);
-    const f2 = FIGHTERS[i];
-    const locked = isLocked(f2.id, g.maxBeaten);
-    const sel = (side === 1 ? g.sel.p1 : g.sel.p2) === i;
-    rrect(c.x, c.y, c.w, c.h, 5, locked ? 'rgba(5,7,12,0.92)' : sel ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.28)',
-      sel ? sideCol : 'rgba(255,255,255,0.35)', sel ? 2.4 : 1.1);
-    if (!locked) drawFigureAt(f2, 0, c.x + c.w / 2, c.y + 25, 21, side === 1 ? 1 : -1);
-    else rect(c.x + 3, c.y + 3, c.w - 6, c.h - 12, 'rgba(3,4,8,0.55)');
-    txt(locked ? 'LOCKED' : f2.name, c.x + c.w / 2, c.y + c.h - 5, 7.5, locked ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.92)');
+  txt(side === 1 ? 'A/D FIGHTER · W/S PATTERN' : '←/→ FIGHTER · ↑/↓ PATTERN', cx, p.y + 464, 11, 'rgba(255,255,255,0.6)');
+}
+// one cell of the shared centre roster grid, with P1/P2 corner tags
+function gridCellDraw(g, i) {
+  const c = UI.gridCell(i);
+  const def = FIGHTERS[i];
+  const locked = isLocked(def.id, g.maxBeaten);
+  const isP1 = g.sel.p1 === i, isP2 = g.sel.p2 === i;
+  const hov = g.hover === `grid:${i}`;
+  if (locked) {
+    rrect(c.x, c.y, c.w, c.h, 8, '#23242c', hov ? '#ffffff' : 'rgba(255,255,255,0.25)', hov ? 2.4 : 1.4);
+    rrect(c.x + 38, c.y + 42, 24, 20, 3, 'rgba(200,205,220,0.5)');
+    X.beginPath(); X.arc(c.x + 50, c.y + 42, 8, Math.PI, 0); X.strokeStyle = 'rgba(200,205,220,0.5)'; X.lineWidth = 3.4; X.stroke();
+  } else {
+    const P = PAL[def.id];
+    rrect(c.x, c.y, c.w, c.h, 8, P ? mix(P[0], P[1], 0.3) : def.color,
+      isP1 ? '#ff5a5a' : isP2 ? '#5a8fff' : hov ? '#ffffff' : 'rgba(255,255,255,0.3)', isP1 || isP2 ? 3 : hov ? 2.4 : 1.2);
+    drawFigureAt(def, 0, c.x + c.w / 2, c.y + 84, 74, 1);
   }
+  rect(c.x + 2, c.y + c.h - 22, c.w - 4, 20, 'rgba(8,9,14,0.94)');
+  txt(locked ? 'LOCKED' : def.name, c.x + c.w / 2, c.y + c.h - 11, def.name.length > 7 ? 10 : 11.5, locked ? 'rgba(255,255,255,0.5)' : '#ffffff', 'center', FONTX);
+  if (isP1) { rrect(c.x + 4, c.y + 4, 30, 19, 4, '#e5324e'); txt('P1', c.x + 19, c.y + 14, 11, '#ffffff', 'center', FONTX); }
+  if (isP2) { rrect(c.x + c.w - 34, c.y + 4, 30, 19, 4, '#2f5fd0'); txt('P2', c.x + c.w - 19, c.y + 14, 11, '#ffffff', 'center', FONTX); }
 }
 function onBlockChip(m, x, y) {
   if (m.kind === 'throw') {
@@ -1199,36 +1293,38 @@ function onBlockChip(m, x, y) {
 }
 function drawSelect(g) {
   drawStage(g.stage, g.frame || 0);
-  rect(0, 0, 1280, 720, 'rgba(12,17,36,0.5)');
-  drawRuler(612, 0.35);
-  bigTxt('CHOOSE YOUR FIGHTER', 640, 40, 42, '#ffffff');
+  rect(0, -40, 1280, 840, 'rgba(12,17,36,0.62)');
+  bigTxt('CHOOSE YOUR FIGHTER', 640, 24, 40, '#ffffff');
   sidePanel(g, 1);
   sidePanel(g, 2);
+  for (let i = 0; i < FIGHTERS.length; i += 1) gridCellDraw(g, i);
   const focus = g.sel.focus || 1;
   const def = FIGHTERS[focus === 1 ? g.sel.p1 : g.sel.p2];
-  rrect(408, 70, 464, 470, 14, '#fdf3d8', '#3a2a16', 2.5);
-  txt(`${def.name} — MOVE LIST`, 640, 102, 27, INK, 'center', FONTX);
-  txt(`${def.title} · ${def.arch} · ${def.gsm} GSM · PLAYER ${focus} KEYS`, 640, 128, 13, 'rgba(74,54,22,0.8)');
-  txt('INPUT', 424, 154, 10.5, 'rgba(74,54,22,0.6)', 'left');
-  txt('MOVE', 470, 154, 10.5, 'rgba(74,54,22,0.6)', 'left');
-  txt('STARTUP', 594, 154, 9.5, 'rgba(74,54,22,0.6)');
-  txt('ACTIVE', 640, 154, 9.5, 'rgba(74,54,22,0.6)');
-  txt('RECOVERY', 692, 154, 9.5, 'rgba(74,54,22,0.6)');
-  txt('REACH CM', 748, 154, 9.5, 'rgba(74,54,22,0.6)');
-  txt('ON BLOCK', 808, 154, 9.5, 'rgba(74,54,22,0.6)');
+  rrect(314, 292, 652, 308, 14, '#fdf3d8', '#3a2a16', 2.5);
+  txt(`${def.name} FRAME DATA`, 332, 322, 23, INK, 'left', FONTX);
+  txt(`${def.title.toUpperCase()} · PLAYER ${focus} KEYS`, 948, 322, 11, 'rgba(74,54,22,0.65)', 'right', FONTX);
+  txt('INPUT', 332, 348, 10, 'rgba(74,54,22,0.6)', 'left');
+  txt('MOVE', 386, 348, 10, 'rgba(74,54,22,0.6)', 'left');
+  txt('STARTUP', 630, 348, 9.5, 'rgba(74,54,22,0.6)');
+  txt('ACTIVE', 692, 348, 9.5, 'rgba(74,54,22,0.6)');
+  txt('RECOVERY', 758, 348, 9.5, 'rgba(74,54,22,0.6)');
+  txt('REACH CM', 818, 348, 9.5, 'rgba(74,54,22,0.6)');
+  txt('ON BLOCK', 884, 348, 9.5, 'rgba(74,54,22,0.6)');
   MOVE_SLOTS.forEach((s, i) => {
     const m = def[s.key];
-    const ry = 164 + i * 27;
-    if (i % 2 === 0) rect(420, ry + 1, 440, 25, 'rgba(74,54,22,0.06)');
-    txt(focus === 1 ? s.p1 : s.p2, 424, ry + 12, 11.5, '#9a6a12', 'left');
-    X.font = FONT(12.5);
+    const ry = 360 + i * 21;
+    if (i % 2 === 0) rect(326, ry + 1, 628, 20, 'rgba(74,54,22,0.06)');
+    const key = focus === 1 ? s.p1 : s.p2;
+    rrect(330, ry + 1, 44, 19, 4, INK);
+    txt(key, 352, ry + 11, key.length <= 2 ? 11.5 : key.length <= 4 ? 9.5 : 8, '#ffffff', 'center', FONTX);
+    X.font = FONT(13);
     const nw = X.measureText(m.name).width;
-    txt(m.name, 470, ry + 12, nw > 110 ? Math.max(9, (12.5 * 110) / nw) : 12.5, s.key === 'super' ? '#c23b2a' : INK, 'left');
-    txt(`${m.startup}`, 594, ry + 12, 12.5, INK);
-    txt(`${m.active}`, 640, ry + 12, 12.5, INK);
-    txt(`${m.recovery}`, 692, ry + 12, 12.5, INK);
-    txt(`${m.reachCm}`, 748, ry + 12, 12.5, INK);
-    onBlockChip(m, 762, ry + 2);
+    txt(m.name, 386, ry + 11, nw > 205 ? Math.max(9, (13 * 205) / nw) : 13, s.key === 'super' ? '#c23b2a' : INK, 'left');
+    txt(`${m.startup}`, 630, ry + 11, 13, INK);
+    txt(`${m.active}`, 692, ry + 11, 13, INK);
+    txt(`${m.recovery}`, 758, ry + 11, 13, INK);
+    txt(`${m.reachCm}`, 818, ry + 11, 13, INK);
+    onBlockChip(m, 838, ry);
   });
   const other = FIGHTERS[focus === 1 ? g.sel.p2 : g.sel.p1];
   const ra = bestReach(def), rb = bestReach(other);
@@ -1236,39 +1332,38 @@ function drawSelect(g) {
     : rb > ra ? `MATCH-UP: ${other.name} OUT-REACHES ${def.name} BY ${rb - ra} CM`
       : `MATCH-UP: EVEN REACH — ${ra} CM APIECE`;
   const pc = punishableCount(def, other);
-  txt(mu1, 640, 476, 13, '#c23b2a', 'center', FONTX);
-  txt(`${pc.n} OF ${other.name}'S ${pc.total} BLOCKABLE MOVES ARE PUNISHABLE ON BLOCK`, 640, 497, 12.5, '#c23b2a', 'center', FONTX);
-  txt(focus === 1 ? 'W / S — PATTERN · A / D — FIGHTER' : '↑ / ↓ — PATTERN · ← / → — FIGHTER', 640, 524, 12, 'rgba(74,54,22,0.65)');
+  txt(mu1, 640, 622, 13.5, '#ff7a5c', 'center', FONTX);
+  txt(`${pc.n} OF ${other.name}'S ${pc.total} BLOCKABLE MOVES ARE PUNISHABLE ON BLOCK`, 640, 645, 13, '#ff7a5c', 'center', FONTX);
   STAGES.forEach((st, i) => {
     const c = UI.stageChip(i);
     const sel = g.stage === st.id;
     rrect(c.x, c.y, c.w, c.h, 8, sel ? 'rgba(255,246,218,0.94)' : 'rgba(13,19,34,0.9)', sel ? GOLD : 'rgba(255,255,255,0.3)', sel ? 2.6 : 1.4);
     X.save();
-    rrect(c.x + 5, c.y + 6, 54, 34, 4, 'rgba(0,0,0,0)');
+    rrect(c.x + 4, c.y + 4, c.w - 8, 27, 4, 'rgba(0,0,0,0)');
     X.clip();
     const sty = STAGE_STYLE[st.id];
-    vgrad(c.x + 5, c.y + 6, 54, 22, sty.wall[0], sty.wall[1]);
-    vgrad(c.x + 5, c.y + 26, 54, 14, sty.desk[0], sty.desk[1]);
-    if (st.id === 'piano') { rect(c.x + 5, c.y + 24, 54, 7, '#e8e4da'); for (let kx = 0; kx < 4; kx += 1) rect(c.x + 12 + kx * 13, c.y + 24, 6, 4, '#0c0c10'); }
-    if (st.id === 'shelf') for (let b = 0; b < 5; b += 1) rect(c.x + 9 + b * 10, c.y + 10, 7, 18, ['#96543a', '#5f6b4a', '#a08b57', '#6b7040', '#7a6248'][b]);
-    if (st.id === 'window') { rect(c.x + 16, c.y + 9, 32, 22, '#637ea6'); line(c.x + 32, c.y + 9, c.x + 32, c.y + 31, '#3a2e22', 2); }
-    if (st.id === 'class') rect(c.x + 12, c.y + 10, 40, 20, '#24382c');
-    if (st.id === 'drafting') rect(c.x + 12, c.y + 10, 40, 20, '#4a7ba6');
-    if (st.id === 'kitchen') { rect(c.x + 10, c.y + 12, 44, 3, '#191512'); circ(c.x + 22, c.y + 26, 5, '#d94f3d'); circ(c.x + 36, c.y + 26, 5, '#e8a13c'); }
-    if (st.id === 'night') { circ(c.x + 20, c.y + 18, 6, 'rgba(255,214,130,0.8)'); rect(c.x + 38, c.y + 12, 14, 18, '#22314e'); }
+    vgrad(c.x + 4, c.y + 4, c.w - 8, 16, sty.wall[0], sty.wall[1]);
+    vgrad(c.x + 4, c.y + 20, c.w - 8, 11, sty.desk[0], sty.desk[1]);
+    if (st.id === 'piano') { rect(c.x + 4, c.y + 18, c.w - 8, 6, '#e8e4da'); for (let kx = 0; kx < 6; kx += 1) rect(c.x + 10 + kx * 12, c.y + 18, 5, 4, '#0c0c10'); }
+    if (st.id === 'shelf') for (let b = 0; b < 5; b += 1) rect(c.x + 8 + b * 14, c.y + 8, 9, 16, ['#96543a', '#5f6b4a', '#a08b57', '#6b7040', '#7a6248'][b]);
+    if (st.id === 'window') { rect(c.x + 22, c.y + 7, 34, 20, '#637ea6'); line(c.x + 39, c.y + 7, c.x + 39, c.y + 27, '#3a2e22', 2); }
+    if (st.id === 'class') rect(c.x + 14, c.y + 8, 50, 18, '#24382c');
+    if (st.id === 'drafting') rect(c.x + 14, c.y + 8, 50, 18, '#4a7ba6');
+    if (st.id === 'kitchen') { rect(c.x + 8, c.y + 11, 62, 3, '#191512'); circ(c.x + 24, c.y + 22, 4.5, '#d94f3d'); circ(c.x + 38, c.y + 22, 4.5, '#e8a13c'); }
+    if (st.id === 'night') { circ(c.x + 18, c.y + 15, 5, 'rgba(255,214,130,0.8)'); rect(c.x + 48, c.y + 9, 16, 16, '#22314e'); }
     X.restore();
-    txt(st.name, c.x + 66, c.y + c.h / 2 + 1, 11.5, sel ? INK : '#ffffff', 'left');
+    txt(st.name, c.x + c.w / 2, c.y + 43, 8.5, sel ? INK : '#ffffff', 'center', FONTX);
   });
   txt(g.cpuLevel === 0 ? 'P2 is a second player (2P) — press C to change · T for stage'
-    : `P2 is the CPU (${['', 'EASY', 'NORMAL', 'HARD'][g.cpuLevel]}) — press C to change · T for stage`, 640, 620, 13.5, 'rgba(255,255,255,0.78)');
-  button(UI.fightBtn, 'FIGHT!', g.ladder.active ? 'title ladder · your fighter' : 'best of 3 · 99 seconds', true);
+    : `P2 is the CPU (${['', 'EASY', 'NORMAL', 'HARD'][g.cpuLevel]}) — press C to change · T for stage`, 640, 718, 11.5, 'rgba(255,255,255,0.78)');
   button(UI.selLadderBtn, 'TITLE LADDER', '9 CPU rungs · your fighter', g.hover === 'select:ladder');
-  txt(contentLine(), 640, 704, 13.5, 'rgba(255,255,255,0.85)', 'center', FONTX);
+  button(UI.fightBtn, 'FIGHT!', g.ladder.active ? 'title ladder · your fighter' : 'best of 3 · 99 seconds', true);
+  txt('12 FIGHTERS · 7 STAGES · 132 MOVES · 72 COMBO TRIALS', 640, 744, 30, '#ffffff', 'center', FONTX);
   if (g.announceT > 0 && g.announce) {
     X.font = FONT(15);
     const w = X.measureText(g.announce).width + 36;
-    rrect(640 - w / 2, 560, w, 34, 8, 'rgba(60,16,20,0.94)', 'rgba(255,120,120,0.5)', 1.4);
-    txt(g.announce, 640, 578, 15, '#ffd7d7');
+    rrect(640 - w / 2, 624, w, 34, 8, 'rgba(60,16,20,0.94)', 'rgba(255,120,120,0.5)', 1.4);
+    txt(g.announce, 640, 642, 15, '#ffd7d7');
   }
 }
 function drawTrials(g) {
@@ -1320,60 +1415,63 @@ function drawLadder(g) {
 function drawResults(g) {
   drawStage(g.stage, g.frame || 0);
   drawRuler(612, 0.4);
-  rect(0, 0, 1280, 720, 'rgba(26,17,7,0.38)');
+  rect(0, -40, 1280, 840, 'rgba(26,17,7,0.38)');
   const winner = g.matchWinner || g.p1;
   const loser = winner === g.p1 ? g.p2 : g.p1;
   const wSide = winner === g.p1 ? 1 : 2;
   const st = g.stats;
   const badge = badgeFor(wSide === 1 ? st.p1 : st.p2, g.roundLog, wSide);
-  bigTxt(`${winner.def.name} WINS!`, 640, 86, 84, GOLD);
-  bigTxt(`${wSide === 1 ? 'PLAYER 1' : 'PLAYER 2'} TAKES THE MATCH, ${winner.roundsWon} ROUNDS TO ${loser.roundsWon}`, 640, 128, 19, '#ffffff');
-  // the winner large and triumphant on the left, the loser a crumpled ball at its feet
-  const glow = X.createRadialGradient(212, 400, 30, 212, 400, 265);
+  bigTxt(`${winner.def.name} WINS!`, 640, 64, 84, GOLD);
+  rrect(250, 96, 780, 33, 4, 'rgba(10,10,12,0.92)');
+  bigTxt(`${wSide === 1 ? 'PLAYER 1' : 'PLAYER 2'} TAKES THE MATCH, ${winner.roundsWon} ROUNDS TO ${loser.roundsWon}`, 640, 117, 19, '#ffffff');
+
+  const glow = X.createRadialGradient(246, 420, 30, 246, 420, 265);
   glow.addColorStop(0, 'rgba(255,226,150,0.20)'); glow.addColorStop(1, 'rgba(255,226,150,0)');
-  X.fillStyle = glow; X.fillRect(-60, 130, 560, 500);
+  X.fillStyle = glow; X.fillRect(-60, 150, 560, 500);
   X.save();
-  X.beginPath(); X.ellipse(212, 620, 118, 13, 0, 0, Math.PI * 2); X.fillStyle = 'rgba(0,0,0,0.32)'; X.fill();
+  X.beginPath(); X.ellipse(246, 640, 118, 13, 0, 0, Math.PI * 2); X.fillStyle = 'rgba(0,0,0,0.32)'; X.fill();
   X.restore();
-  drawFigureAt(winner.def, winner.pattern || 0, 212, 616, 428, wSide === 1 ? 1 : -1, { state: 'win', t: g.frame || 0 });
+  drawFigureAt(winner.def, winner.pattern || 0, 246, 636, 412, wSide === 1 ? 1 : -1, { state: 'win', t: g.frame || 0 });
   X.save();
-  X.beginPath(); X.ellipse(340, 622, 62, 10, 0, 0, Math.PI * 2); X.fillStyle = 'rgba(0,0,0,0.30)'; X.fill();
+  X.beginPath(); X.ellipse(445, 642, 62, 10, 0, 0, Math.PI * 2); X.fillStyle = 'rgba(0,0,0,0.30)'; X.fill();
   X.restore();
-  drawBallAt(loser.def, 340, 606, 1.8);
-  // an earned badge gets its own framed panel, top-left, medallion large
+  drawBallAt(loser.def, 445, 626, 2.0);
+
   if (badge && badge.earned) {
-    rrect(24, 148, 152, 150, 12, 'rgba(13,17,30,0.95)', GOLD, 2.5);
-    txt('NEW BADGE', 100, 172, 12.5, GOLD, 'center', FONTX);
-    X.beginPath(); X.arc(100, 216, 31, 0, Math.PI * 2); X.fillStyle = '#2a2118'; X.fill();
-    X.beginPath(); X.arc(100, 216, 31, 0, Math.PI * 2); X.strokeStyle = GOLD; X.lineWidth = 3.4; X.stroke();
-    X.beginPath(); X.arc(100, 216, 23, 0, Math.PI * 2); X.strokeStyle = 'rgba(255,217,74,0.45)'; X.lineWidth = 1.6; X.stroke();
-    poly(starPts(100, 216, 17, -Math.PI / 2), GOLD);
-    wrap(badge.name, 100, 268, 14, '#ffffff', 140, 16);
+    rrect(24, 172, 152, 150, 12, 'rgba(13,17,30,0.95)', GOLD, 2.5);
+    txt('NEW BADGE', 100, 196, 12.5, GOLD, 'center', FONTX);
+    X.beginPath(); X.arc(100, 240, 31, 0, Math.PI * 2); X.fillStyle = '#2a2118'; X.fill();
+    X.beginPath(); X.arc(100, 240, 31, 0, Math.PI * 2); X.strokeStyle = GOLD; X.lineWidth = 3.4; X.stroke();
+    X.beginPath(); X.arc(100, 240, 23, 0, Math.PI * 2); X.strokeStyle = 'rgba(255,217,74,0.45)'; X.lineWidth = 1.6; X.stroke();
+    poly(starPts(100, 240, 17, -Math.PI / 2), GOLD);
+    wrap(badge.name, 100, 292, 14, '#ffffff', 140, 16);
   }
-  // rounds panel: cream, centre, with a rotated stamp when a ladder rung was cleared
-  rrect(372, 148, 424, 158, 12, '#fdf3d8', '#3a2a16', 2);
-  txt('THE ROUNDS', 396, 172, 15, 'rgba(74,54,22,0.65)', 'left', FONTX);
+
+  rrect(492, 176, 384, 444, 12, '#fdf3d8', '#3a2a16', 2);
+  txt('THE ROUNDS', 516, 204, 15, 'rgba(74,54,22,0.65)', 'left', FONTX);
   g.roundLog.forEach((r, i) => {
-    const y = 204 + i * 40;
+    const y = 240 + i * 38;
     const wDef = r.winnerSide === 1 ? g.p1.def : g.p2.def;
-    txt(`ROUND ${i + 1}`, 396, y, 15, 'rgba(40,28,12,0.8)', 'left', FONTX);
-    txt(wDef.name, 520, y, 19, mix(wDef.color, wDef.dark, 0.3), 'left', FONTX);
-    if (r.ko) txt('KNOCK-OUT', 772, y, 15, '#d93625', 'right', FONTX);
-    else txt(`ON TIME — ${r.timeLeft} S LEFT`, 772, y, 15, '#2f6fb3', 'right', FONTX);
+    txt(`ROUND ${i + 1}`, 516, y, 15, 'rgba(40,28,12,0.8)', 'left', FONTX);
+    X.font = FONTX(18);
+    const nw = X.measureText(wDef.name).width;
+    txt(wDef.name, 618, y, nw > 100 ? Math.max(11, (18 * 100) / nw) : 18, mix(wDef.color, wDef.dark, 0.3), 'left', FONTX);
+    if (r.ko) txt('KNOCK-OUT', 852, y, 15, '#d93625', 'right', FONTX);
+    else txt(`ON TIME — ${r.timeLeft} S LEFT`, 852, y, 13.5, '#2f6fb3', 'right', FONTX);
   });
   if (g.ladder && g.ladder.active && g.ladder.beaten > 0) {
     X.save();
-    X.translate(706, 158); X.rotate(-0.21);
+    X.translate(800, 188); X.rotate(-0.21);
     rrect(-86, -17, 172, 34, 6, 'rgba(217,54,37,0.10)', '#d93625', 2.6);
     txt(`RUNG ${g.ladder.beaten} CLEARED`, 0, 1, 15.5, '#d93625', 'center', FONTX);
     X.restore();
   }
-  // full-time stat table: engine-tracked rows, stronger side gilded
+
   const folds = st.p1.folds + st.p2.folds;
-  rrect(372, 318, 424, 248, 12, '#fdf3d8', '#3a2a16', 2);
-  txt(g.p1.def.name, 396, 342, 15, mix(g.p1.def.color, g.p1.def.dark, 0.3), 'left', FONTX);
-  txt('FULL TIME', 584, 342, 11.5, 'rgba(74,54,22,0.6)', 'center', FONTX);
-  txt(g.p2.def.name, 772, 342, 15, mix(g.p2.def.color, g.p2.def.dark, 0.3), 'right', FONTX);
+  rect(516, 352, 336, 2, 'rgba(74,54,22,0.22)');
+  txt(g.p1.def.name, 516, 380, 15, mix(g.p1.def.color, g.p1.def.dark, 0.3), 'left', FONTX);
+  txt('FULL TIME', 684, 380, 11.5, 'rgba(74,54,22,0.6)', 'center', FONTX);
+  txt(g.p2.def.name, 852, 380, 15, mix(g.p2.def.color, g.p2.def.dark, 0.3), 'right', FONTX);
   const statRows = [
     ['DAMAGE', st.p1.damage, st.p2.damage],
     ['HITS', st.p1.hits, st.p2.hits],
@@ -1384,39 +1482,40 @@ function drawResults(g) {
     ['GUARD BREAKS', st.p1.breaks, st.p2.breaks],
   ];
   statRows.forEach((r, i) => {
-    const y = 372 + i * 26;
-    if (r[1] > r[2]) rrect(388, y - 11, 118, 22, 5, 'rgba(255,201,40,0.55)');
-    if (r[2] > r[1]) rrect(662, y - 11, 118, 22, 5, 'rgba(255,201,40,0.55)');
-    txt(`${r[1]}`, 396, y, 16, INK, 'left', FONTX);
-    txt(r[0], 584, y, 11.5, 'rgba(74,54,22,0.75)', 'center', FONTX);
-    txt(`${r[2]}`, 772, y, 16, INK, 'right', FONTX);
+    const y = 408 + i * 27;
+    if (r[1] > r[2]) rrect(508, y - 11, 104, 22, 5, 'rgba(255,201,40,0.55)');
+    if (r[2] > r[1]) rrect(756, y - 11, 104, 22, 5, 'rgba(255,201,40,0.55)');
+    txt(`${r[1]}`, 516, y, 16, INK, 'left', FONTX);
+    txt(r[0], 684, y, 11.5, 'rgba(74,54,22,0.75)', 'center', FONTX);
+    txt(`${r[2]}`, 852, y, 16, INK, 'right', FONTX);
   });
-  txt(badge && !badge.earned ? `BADGE IN REACH: ${badge.name} — ${badge.value}/${badge.goal}` : `${folds} MASTER FOLDS LANDED THIS MATCH`, 584, 550, 11.5, '#8a5a10');
-  // head to head: session record between these two fighters
+  txt(badge && !badge.earned ? `BADGE IN REACH: ${badge.name} — ${badge.value}/${badge.goal}` : `${folds} MASTER FOLDS LANDED THIS MATCH`, 684, 600, 11.5, '#8a5a10');
+
   const rec = (g.h2h || {})[`${g.p1.def.id}:${g.p2.def.id}`];
   const hA = rec ? rec.aWins : 0, hB = rec ? rec.bWins : 0;
   const streakDef = rec && rec.streakId ? (rec.streakId === g.p1.def.id ? g.p1.def : g.p2.def) : winner.def;
-  rrect(812, 148, 436, 152, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
-  txt('HEAD TO HEAD', 836, 172, 15, GOLD, 'left', FONTX);
-  txt('PLAYER 1', 918, 196, 11.5, '#ff8a7a', 'center', FONTX);
-  txt('PLAYER 2', 1142, 196, 11.5, '#8fb6ff', 'center', FONTX);
-  txt(`${hA}`, 918, 234, 42, '#ffffff', 'center', FONTX);
-  txt(`${hB}`, 1142, 234, 42, '#ffffff', 'center', FONTX);
-  txt(rec && rec.streak > 1 ? `${streakDef.name}, ${rec.streak} IN A ROW` : `${winner.def.name} TOOK THE LATEST`, 1030, 268, 12.5, GOLD, 'center', FONTX);
+  rrect(892, 176, 364, 244, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
+  txt('HEAD TO HEAD', 916, 204, 15, GOLD, 'left', FONTX);
+  txt('PLAYER 1', 988, 240, 11.5, '#ff8a7a', 'center', FONTX);
+  txt('PLAYER 2', 1160, 240, 11.5, '#8fb6ff', 'center', FONTX);
+  txt(`${hA}`, 988, 300, 72, '#ffffff', 'center', FONTX);
+  txt(`${hB}`, 1160, 300, 72, '#ffffff', 'center', FONTX);
+  txt(rec && rec.streak > 1 ? `${streakDef.name}, ${rec.streak} IN A ROW` : `${winner.def.name} TOOK THE LATEST`, 1074, 348, 12.5, GOLD, 'center', FONTX);
+  txt(`${hA + hB} MATCHES PLAYED`, 1074, 372, 11.5, 'rgba(255,255,255,0.65)', 'center', FONTX);
   const nextLine = g.ladder && g.ladder.active
     ? (g.ladder.beaten >= 9 ? 'NEXT: THE PAPER CROWN' : `NEXT: RUNG ${g.ladder.rung} — ${FIGHTERS.find((f) => f.id === LADDER[g.ladder.rung - 1].foe).name}`)
     : 'NEXT: REMATCH OR NEW FIGHTERS';
-  txt(nextLine, 1030, 288, 11.5, 'rgba(255,255,255,0.75)', 'center', FONTX);
+  txt(nextLine, 1074, 396, 11.5, 'rgba(255,255,255,0.75)', 'center', FONTX);
   if (g.ladder && g.ladder.active) {
-    rrect(812, 312, 436, 254, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
-    txt('TITLE LADDER', 836, 336, 15, GOLD, 'left', FONTX);
-    for (let i = 0; i < 9; i += 1) ladderRow(g, i, 836, 362 + i * 23, 388, true);
+    rrect(892, 432, 364, 188, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
+    txt('TITLE LADDER', 916, 458, 14, GOLD, 'left', FONTX);
+    for (let i = 0; i < 9; i += 1) ladderRow(g, i, 916, 484 + i * 15, 316, true);
   } else {
-    rrect(812, 312, 436, 254, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
-    txt(`${winner.def.name} — ${winner.def.title.toUpperCase()}`, 1030, 384, 20, '#ffffff', 'center', FONTX);
-    wrap(winner.def.blurb, 1030, 424, 14.5, 'rgba(255,255,255,0.78)', 380, 20);
-    txt(`RULE: ${winner.def.ruleName}`, 1030, 486, 15, GOLD, 'center', FONTX);
-    wrap(winner.def.ruleText, 1030, 512, 13.5, 'rgba(255,255,255,0.7)', 380, 18);
+    rrect(892, 432, 364, 188, 12, 'rgba(13,17,30,0.94)', 'rgba(255,246,218,0.3)', 1.5);
+    txt(`${winner.def.name} — ${winner.def.title.toUpperCase()}`, 1074, 484, 18, '#ffffff', 'center', FONTX);
+    wrap(winner.def.blurb, 1074, 518, 13.5, 'rgba(255,255,255,0.78)', 320, 19);
+    txt(`RULE: ${winner.def.ruleName}`, 1074, 566, 14, GOLD, 'center', FONTX);
+    wrap(winner.def.ruleText, 1074, 590, 12.5, 'rgba(255,255,255,0.7)', 320, 17);
   }
   const subs = { rematch: g.ladder && g.ladder.active ? 'retry the rung' : 'same fighters again', fighters: 'back to select', menu: 'title screen' };
   const names = { rematch: 'REMATCH', fighters: 'NEW FIGHTERS', menu: 'MENU' };
@@ -1429,7 +1528,8 @@ export class Renderer {
   draw(g) {
     X = this.ctx;
     X.save();
-    X.clearRect(0, 0, 1280, 720);
+    X.clearRect(0, 0, 1280, 800);
+    X.translate(0, 40);
     if (g.screen === 'title') drawTitle(g);
     else if (g.screen === 'how') drawHow(g);
     else if (g.screen === 'select') drawSelect(g);

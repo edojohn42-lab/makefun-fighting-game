@@ -1,7 +1,5 @@
-// main.js — Paper Clash game flow: title / select / versus / title ladder /
-// combo trials, round and match rulings, camera, sound wiring and the
-// ?shot= staging hook the screenshot harness drives. Combat maths lives in
-// fighter.js + combat.js; every pixel lives in render.js.
+// main.js — game flow: title/select/versus/ladder/trials, camera, sound,
+// ?shot= staging. Combat maths: fighter.js + combat.js; pixels: render.js.
 import { ARENA, MATCH, FIGHTERS, FIGHTER_BY_ID, STAGES, LADDER, TRIAL_TYPES, isLocked } from './config.js';
 import { Fighter } from './fighter.js';
 import { Effects, resolveAttack, spawnMoveEffects } from './combat.js';
@@ -79,7 +77,7 @@ class Game {
     fx.onHit = (ev) => this.onHitEvent(ev);
     return fx;
   }
-  // one combat event -> sounds, match stats, trial progress
+
   onHitEvent(ev) {
     if (ev.parry) this.sound.parry();
     else if (ev.creaseBreak) this.sound.creaseBreak();
@@ -117,7 +115,7 @@ class Game {
       this.phaseT = 0;
     }
   }
-  // match / round flow ------------------------------------------------------
+  // match / round flow
   startMatch(kind) {
     const p1Def = FIGHTERS[this.sel.p1];
     let p2Def, aiLevel = 0;
@@ -214,7 +212,7 @@ class Game {
   }
   endMatch() {
     this.matchWinner = this.p1.roundsWon > this.p2.roundsWon ? this.p1 : this.p2;
-    // session head-to-head for this pairing, shown on the results screen
+
     const a = this.p1.def.id, b = this.p2.def.id;
     const key = `${a}:${b}`;
     const rec = this.h2h[key] || { a, b, aWins: 0, bWins: 0, streakId: null, streak: 0 };
@@ -292,7 +290,7 @@ class Game {
     this.quitToTitle();
   }
   trainingTick(pad1) {
-    // last-presses log: the pad's attack buttons are already edge-triggered
+
     const push = (label) => {
       this.pressLog.push({ label, frame: this.frame });
       if (this.pressLog.length > 8) this.pressLog.shift();
@@ -306,7 +304,7 @@ class Game {
     if (pad1.jumpPressed) push('JUMP');
     if (pad1.dash !== 0) push('DASH');
     if (this.p1.state === 'attack' && this.p1.move) this.trainMove = this.p1.move.def;
-    // the dummy never falls for good: a KO or a long knockdown refolds it
+
     if (this.p2.hp <= 0 || this.p2.state === 'ko') {
       this.p2.hp = this.p2.maxHp;
       this.p2.state = 'idle';
@@ -319,7 +317,7 @@ class Game {
     }
     if (this.p1.hp < this.p1.maxHp) this.p1.hp = this.p1.maxHp;
   }
-  // trials ------------------------------------------------------------------
+  // trials
   startTrial(typeIdx) {
     const def = FIGHTERS[this.trialFighter];
     this.p1 = new Fighter(def, 1, 430);
@@ -360,7 +358,7 @@ class Game {
     const d = this.p2;
     if (d.hp < 60 || this.p1.hp <= 0 || d.x < 280 || d.x > 1000) this.resetTrial();
   }
-  // per-frame simulation ------------------------------------------------------
+  // per-frame simulation
   updateGhosts() {
     for (const f of [this.p1, this.p2]) {
       if (!f) continue;
@@ -450,7 +448,7 @@ class Game {
     this.cam.cx += (t.cx - this.cam.cx) * 0.14;
     this.cam.scale += (t.scale - this.cam.scale) * 0.14;
   }
-  // input: menus, buttons, pause ---------------------------------------------
+  // input: menus, buttons, pause
   announceMsg(s) {
     this.announce = s;
     this.announceT = 220;
@@ -495,7 +493,9 @@ class Game {
     }
   }
   computeHover() {
-    const { x, y } = this.input.mouse;
+    // mouse arrives in 720-space; the frame is 800 tall, scene offset +40
+    const x = this.input.mouse.x;
+    const y = (this.input.mouse.y * 800) / 720 - 40;
     const hit = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     this.hover = '';
     if (this.screen === 'title') {
@@ -505,6 +505,7 @@ class Game {
     } else if (this.screen === 'select') {
       if (hit(UI.fightBtn)) this.hover = 'select:fight';
       else if (hit(UI.selLadderBtn)) this.hover = 'select:ladder';
+      else for (let i = 0; i < FIGHTERS.length; i += 1) if (hit(UI.gridCell(i))) { this.hover = `grid:${i}`; break; }
     } else if (this.screen === 'trials') {
       for (let i = 0; i < 6; i += 1) if (hit(UI.trialRow(i))) this.hover = `trial:${i}`;
     } else if (this.screen === 'ladder') {
@@ -518,7 +519,8 @@ class Game {
   uiStep() {
     const inp = this.input;
     const clicked = inp.consumeClick();
-    const { x, y } = inp.mouse;
+    const x = inp.mouse.x;
+    const y = (inp.mouse.y * 800) / 720 - 40;
     const hit = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     this.computeHover();
     if (!this.sound.ctx && (clicked || inp.pressed.size > 0)) {
@@ -558,20 +560,20 @@ class Game {
       }
       if (inp.wasPressed('t')) this.cycleStage();
       if (clicked) {
-        for (const side of [1, 2]) {
-          for (let i = 0; i < FIGHTERS.length; i += 1) {
-            if (hit(UI.cell(side, i))) {
-              const f = FIGHTERS[i];
-              if (isLocked(f.id, this.maxBeaten)) {
-                this.announceMsg(`${f.name} is locked — clear title ladder rung ${f.id === 'moriko' ? 5 : 8} to unlock`);
-                this.sound.uiMove();
-              } else {
-                this.sel[side === 1 ? 'p1' : 'p2'] = i;
-                this.sel.focus = side;
-                this.sound.uiMove();
-              }
+        // the shared roster grid assigns to the side in focus
+        for (let i = 0; i < FIGHTERS.length; i += 1) {
+          if (hit(UI.gridCell(i))) {
+            const f = FIGHTERS[i];
+            if (isLocked(f.id, this.maxBeaten)) {
+              this.announceMsg(`${f.name} is locked — clear title ladder rung ${f.id === 'moriko' ? 5 : 8} to unlock`);
+              this.sound.uiMove();
+            } else {
+              this.sel[this.sel.focus === 1 ? 'p1' : 'p2'] = i;
+              this.sound.uiMove();
             }
           }
+        }
+        for (const side of [1, 2]) {
           const p = UI.panel(side);
           if (hit(p)) this.sel.focus = side;
         }

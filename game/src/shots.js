@@ -45,9 +45,7 @@ p2.move={def:p2.def.heavy,kind:'heavy',hitsLanded:0,lastHitFrame:0};
 p2.state='attack';
 p2.stateT=p2.def.heavy.startup+1;
 p2.flashT=0;
-// contact point sits in the open gap between the two bodies, where Kani's
-// extended claw lands (p2.x-121) just past the fan's front blade (p1.x+102):
-// the hero burst explodes there instead of on top of the blocker
+// the burst explodes in the open gap between the bodies, not on the blocker
 const hx=p1.x+150;
 const hy=p1.y-p1.height*0.62;
 fx.burst(hx,hy,'#ffffff',true);
@@ -73,7 +71,7 @@ game.cpuLevel=3;
 game.stage='night';
 }
 function stageCombo(game,helpers){
-baseFight(game,helpers,1,9,500,665);
+baseFight(game,helpers,1,9,539,760);
 const{p1,p2,fx}=game;
 game.stage='shelf';
 game.ladder={active:true,rung:5,beaten:4};
@@ -93,29 +91,28 @@ p1.comboTimer=70;
 p1.move={def:p1.def.heavy,kind:'heavy',hitsLanded:1,lastHitFrame:p1.def.heavy.startup};
 p1.state='attack';
 p1.stateT=p1.def.heavy.startup+1;
-// the read: Kabuto's heavy whiffed and is deep in its recovery (frame
-// startup+active+9 of startup+active+recovery) when Tsuno's fifth hit lands
+// the read: Kabuto's heavy whiffed deep into recovery as the fifth hit lands
 p2.move={def:p2.def.heavy,kind:'heavy',hitsLanded:0,lastHitFrame:0};
 p2.state='attack';
 p2.stateT=p2.def.heavy.startup+p2.def.heavy.active+9;
 p2.flashT=6;
-const hx=p2.x-p2.width/2-6;
+// burst centre sits a breath short of the horn tip, in the gap between them
+const hx=p1.x+129;
 const hy=p2.y-p2.height*0.62;
 fx.burst(hx,hy,p1.def.accent,true);
 whiteSparks(fx,hx,hy,6);
-fx.floater(400,468,'5 HIT COMBO','#ffd94a',true);
-const chip=(x,text,color,bg)=>fx.floaters.push({x,y:520,text,color,bg,chip:true,life:999,max:999,age:99});
+fx.floater(505,452,'5 HIT COMBO','#ffd94a',true);
+const chip=(x,text,color,bg)=>fx.floaters.push({x,y:500,text,color,bg,chip:true,life:999,max:999,age:99});
 const hv=p1.def.heavy;
 const onBlock=hv.blockstun-((hv.active-1)+hv.recovery);
-chip(309,'WHIFF PUNISH!','#ff7a4d');
-chip(400,'HIT-STOP 7 F','#ffd94a');
-chip(492,`${onBlock} ON BLOCK`,'#7db1ff');
+chip(368,'WHIFF PUNISH!','#ff7a4d');
+chip(467,'HIT-STOP 7 F','#ffd94a');
+chip(565,`${onBlock} ON BLOCK`,'#7db1ff');
 fx.floater(p2.x+30,p2.y-p2.height-10,`${p1.def.heavy.damage}`,p1.def.accent,true);
 fx.floater(p2.x+82,p2.y-p2.height+42,'PUNISH!','#ff5a3c',true);
 fx.caption(p2.x+16,p2.y-p2.height-70,p1.def.heavy,p1.def.accent,p1.def.heavy.damage);
 fx.markReach(p1,p1.def.heavy);
-// analyst strips, every value taken from the two fighters' real move data:
-// the combo is Tsuno's air light, light, dash attack, special and heavy
+// analyst strips, every value from the two fighters' real move data
 const seq=['airLight','light','dashAttack','special','heavy'].map((k)=>p1.def[k]);
 const tot=seq.reduce((s,m)=>s+m.damage,0);
 const onHit=hv.hitstun-((hv.active-1)+hv.recovery);
@@ -129,6 +126,42 @@ frameLines:[`${hv.name.toUpperCase()} ${onHit>0?'+':''}${onHit} ON HIT, ${onBloc
 };
 for(let i=0;i<7;i+=1)fx.update();
 fx.addShake(5);
+}
+function stageTraining(game,helpers){
+baseFight(game,helpers,11,1,470,621);
+const{p1,p2,fx}=game;
+game.training=true;
+game.stage='drafting';
+game.frame=1200;
+game.timerFrames=99*60;
+p1.hp=p1.maxHp;
+p2.hp=p2.maxHp;
+p1._ghost=p1.maxHp;
+p2._ghost=p2.maxHp;
+p1.meter=100;
+p2.meter=25;
+p2.crease=62;
+// Tail Sweep on its first active frame; the dummy holds the fan in blockstun
+const mv=p1.def.heavy;
+p1.move={def:mv,kind:'heavy',hitsLanded:0,lastHitFrame:0};
+p1.state='attack';
+p1.stateT=mv.startup+1;
+p2.state='blockstun';
+p2.stateT=3;
+p2.flashT=0;
+game.trainMove=mv;
+game.pressLog=[
+{label:'LIGHT',frame:1200-212},{label:'DASH',frame:1200-167},
+{label:'HEAVY',frame:1200-98},{label:'LOW',frame:1200-77},
+{label:'LIGHT',frame:1200-54},{label:'JUMP',frame:1200-31},
+{label:'LIGHT',frame:1200-12},{label:'HEAVY',frame:1200-4},
+];
+const hx=p2.x-p2.width/2+2;
+const hy=p2.y-p2.height*0.62;
+fx.burst(hx,hy,'#9fd8ff',false);
+whiteSparks(fx,hx,hy,5);
+fx.floaters.push({x:hx+10,y:hy+18,text:'BLOCKED!',color:'#ffffff',huge:true,life:999,max:999,age:99});
+for(let i=0;i<5;i+=1)fx.update();
 }
 function stageResults(game,helpers){
 const{freshStats}=helpers;
@@ -162,6 +195,7 @@ export function stageShot(game,name,helpers){
 if(name==='fight')stageFight(game,helpers);
 else if(name==='select')stageSelect(game,helpers);
 else if(name==='combo')stageCombo(game,helpers);
+else if(name==='training')stageTraining(game,helpers);
 else if(name==='results')stageResults(game,helpers);
 else{
 game.screen='title';
